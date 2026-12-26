@@ -1,0 +1,39 @@
+/** Which Node and which pi to run. */
+import { execFile } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { app } from 'electron'
+import type { Launch } from './pi/process.ts'
+
+// pi is unpacked next to app.asar because the Node that runs it cannot read inside the archive.
+function piRoot(): string {
+  const root = app.getAppPath().replace(/app\.asar$/, 'app.asar.unpacked')
+  return join(root, 'node_modules', '@earendil-works', 'pi-coding-agent')
+}
+
+export function launch(): Launch {
+  const node = app.isPackaged
+    ? join(process.resourcesPath, 'node', process.platform === 'win32' ? 'node.exe' : 'node')
+    : (process.env.PIXIE_NODE ?? 'node')
+  return { node, cli: join(piRoot(), 'dist', 'bundle', 'cli.js') }
+}
+
+export function piVersion(): string {
+  const manifest = JSON.parse(readFileSync(join(piRoot(), 'package.json'), 'utf8')) as { version: string }
+  return manifest.version
+}
+
+/** Fails with a message the user can act on when the Node that would run pi is missing or too old. */
+export function checkNode(node: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    execFile(node, ['--version'], { windowsHide: true }, (error, stdout) => {
+      const match = /^v(\d+)\.(\d+)/.exec(stdout?.trim() ?? '')
+      if (error || !match) return reject(new Error(`Could not run Node (${node}).`))
+      const [major, minor] = [Number(match[1]), Number(match[2])]
+      if (major < 22 || (major === 22 && minor < 19)) {
+        return reject(new Error(`pi needs Node 22.19 or newer, found ${stdout.trim()}.`))
+      }
+      resolve()
+    })
+  })
+}

@@ -1,0 +1,188 @@
+/**
+ * A pi session as the rest of pixie sees it. It offers one method per thing the UI can do, so nothing
+ * above this file can send pi an arbitrary command.
+ */
+import type { RpcCommand, RpcSessionState } from '@earendil-works/pi-coding-agent'
+import type {
+  Dialog,
+  DialogAnswer,
+  ImageAttachment,
+  SendMode,
+  SessionEvent,
+  SessionInfo,
+  SlashCommand,
+} from '../../shared/protocol.ts'
+import { historyEvents } from './history.ts'
+import { type Launch, PiProcess } from './process.ts'
+import { type AgentMessage, type PiEvent, translate } from './translate.ts'
+
+export interface PiSessionOptions {
+  launch: Launch
+  cwd: string
+  args: string[]
+  env: NodeJS.ProcessEnv
+  emit: (events: SessionEvent[]) => void
+}
+
+interface Stats {
+  cost: number
+  contextUsage?: { tokens: number | null; contextWindow: number; percent: number | null }
+}
+
+export class PiSession {
+  /** The session file pi reports, used to resume after a crash. */
+  sessionFile: string | null = null
+  private process: PiProcess
+  private dialogs = new Map<string, Dialog>()
+  private timers = new Set<NodeJS.Timeout>()
+  private closed = false
+
+  constructor(private options: PiSessionOptions) {
+    this.process = new PiProcess({
+      ...options,
+      onEvent: (event) => this.handle(event),
+      onExit: (code, stderr) => {
+        this.clearTimers()
+        this.dialogs.clear()
+        if (!this.closed) options.emit([{ type: 'exit', code, stderr }])
+      },
+    })
+  }
+
+  /** Resolves once pi answers, which means it has loaded its settings and extensions. */
+  async start(): Promise<void> {
+    await this.refreshInfo()
+  }
+
+  async loadHistory(): Promise<void> {
+    const { messages } = await this.request<{ messages: AgentMessage[] }>({ type: 'get_messages' })
+    this.emit(historyEvents(messages))
+  }
+
+  async send(text: string, images: ImageAttachment[], mode: SendMode): Promise<void> {
+    // `prompt` with a streaming behavior covers both cases: it starts a run when idle and queues during
+    // one, so a run ending between keypress and delivery cannot strand the message.
+    const { disposition } = await this.request<{ disposition: string }>({
+      type: 'prompt',
+      message: text,
+      images: images.length > 0 ? images.map((image) => ({ type: 'image' as const, ...image })) : undefined,
+      streamingBehavior: mode,
+    })
+    if (disposition === 'handled') await this.refreshInfo()
+  }
+
+  async clearQueue(): Promise<string[]> {
+    const { steering, followUp } = await this.request<{ steering: string[]; followUp: string[] }>({
+      type: 'clear_queue',
+    })
+    return [...steering, ...followUp]
+  }
+
+  async stop(): Promise<string[]> {
+    // An extension waiting on a dialog would keep the run alive; stopping refuses it.
+    for (const id of [...this.dialogs.keys()]) this.answerDialog(id, { cancelled: true })
+    const dropped = await this.clearQueue()
+    await this.request({ type: 'abort' })
+    return dropped
+  }
+
+  async newSession(): Promise<void> {
+    await this.stop()
+    const { cancelled } = await this.request<{ cancelled: boolean }>({ type: 'new_session' })
+    if (cancelled) return
+    this.emit([{ type: 'clear', scope: 'conversation' }])
+    await this.refreshInfo()
+  }
+
+  answerDialog(id: string, answer: DialogAnswer): void {
+    const dialog = this.dialogs.get(id)
+    if (!dialog || !fits(dialog, answer)) return
+    this.dialogs.delete(id)
+    this.process.write({ type: 'extension_ui_response', id, ...answer })
+    this.emit([{ type: 'dialog-gone', id }])
+  }
+
+  async commands(): Promise<SlashCommand[]> {
+    const { commands } = await this.request<{ commands: SlashCommand[] }>({ type: 'get_commands' })
+    return commands.map(({ name, description, source }) => ({ name, description: description ?? '', source }))
+  }
+
+  async refreshInfo(): Promise<void> {
+    const state = await this.request<RpcSessionState>({ type: 'get_state' })
+    const stats = await this.request<Stats>({ type: 'get_session_stats' })
+    this.sessionFile = state.sessionFile ?? null
+    this.emit([{ type: 'info', info: infoOf(state, stats) }])
+  }
+
+  async close(): Promise<void> {
+    this.closed = true
+    this.clearTimers()
+    await this.process.close()
+  }
+
+  private request<T>(command: RpcCommand): Promise<T> {
+    return this.process.request<T>(command)
+  }
+
+  private emit(events: SessionEvent[]): void {
+    if (!this.closed && events.length > 0) this.options.emit(events)
+  }
+
+  private handle(record: PiEvent): void {
+    const events = translate(record)
+    for (const event of events) {
+      if (event.type === 'dialog') this.track(event.dialog)
+    }
+    this.emit(events)
+    const changed =
+      record.type === 'agent_settled' ||
+      record.type === 'thinking_level_changed' ||
+      record.type === 'session_info_changed'
+    // A failure here means pi is exiting, which is reported on its own.
+    if (changed && !this.closed) this.refreshInfo().catch(() => {})
+  }
+
+  private track(dialog: Dialog): void {
+    this.dialogs.set(dialog.id, dialog)
+    if (dialog.method === 'editor' || !dialog.timeoutMs) return
+    // pi answers a timed-out dialog itself; this only takes it off the screen.
+    const timer = setTimeout(() => {
+      this.timers.delete(timer)
+      if (this.dialogs.delete(dialog.id)) this.emit([{ type: 'dialog-gone', id: dialog.id }])
+    }, dialog.timeoutMs)
+    this.timers.add(timer)
+  }
+
+  private clearTimers(): void {
+    for (const timer of this.timers) clearTimeout(timer)
+    this.timers.clear()
+  }
+}
+
+/** Only an answer of the right kind, and for a choice only an offered one, goes back to the extension. */
+function fits(dialog: Dialog, answer: DialogAnswer): boolean {
+  if ('cancelled' in answer) return answer.cancelled === true
+  if (dialog.method === 'confirm') return 'confirmed' in answer && typeof answer.confirmed === 'boolean'
+  if (!('value' in answer) || typeof answer.value !== 'string') return false
+  return dialog.method !== 'select' || dialog.options.some((option) => option.value === answer.value)
+}
+
+function infoOf(state: RpcSessionState, stats: Stats): SessionInfo {
+  const model = state.model
+  const usage = stats.contextUsage
+  return {
+    model: model
+      ? {
+          provider: model.provider,
+          id: model.id,
+          name: model.name ?? model.id,
+          imageInput: model.input.includes('image'),
+        }
+      : null,
+    thinkingLevel: model?.reasoning ? state.thinkingLevel : null,
+    sessionName: state.sessionName ?? null,
+    sessionFile: state.sessionFile ?? null,
+    context: usage ? { tokens: usage.tokens, window: usage.contextWindow, percent: usage.percent } : null,
+    costUsd: typeof stats.cost === 'number' ? stats.cost : null,
+  }
+}

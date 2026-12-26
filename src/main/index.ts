@@ -1,0 +1,94 @@
+import { join } from 'node:path'
+import { app, BrowserWindow, Menu, screen, session } from 'electron'
+import { Controller } from './controller.ts'
+import { type Bounds, Store } from './store.ts'
+
+const BACKGROUND = '#151515'
+
+function visible(bounds: Bounds): boolean {
+  return screen.getAllDisplays().some(({ workArea }) => {
+    const overlap = Math.min(bounds.x + bounds.width, workArea.x + workArea.width) - Math.max(bounds.x, workArea.x)
+    return overlap > 100 && bounds.y >= workArea.y - 10 && bounds.y < workArea.y + workArea.height - 40
+  })
+}
+
+function createWindow(): BrowserWindow {
+  const store = new Store(join(app.getPath('userData'), 'pixie.json'))
+  const saved = store.bounds
+  const window = new BrowserWindow({
+    width: 1128,
+    height: 800,
+    ...(saved && visible(saved) ? saved : {}),
+    minWidth: 560,
+    minHeight: 420,
+    show: false,
+    title: 'pixie',
+    backgroundColor: BACKGROUND,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: BACKGROUND, symbolColor: '#b4b2ad', height: 42 },
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/index.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  })
+  if (saved?.maximized) window.maximize()
+  window.once('ready-to-show', () => window.show())
+
+  // The window shows pixie's own page and nothing else.
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('will-navigate', (event, url) => {
+    if (url !== window.webContents.getURL()) event.preventDefault()
+  })
+
+  // There is no application menu, so the few shortcuts worth keeping live here.
+  window.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !input.control) return
+    const contents = window.webContents
+    if (input.key === '=' || input.key === '+') contents.setZoomLevel(Math.min(contents.getZoomLevel() + 0.5, 4))
+    else if (input.key === '-') contents.setZoomLevel(Math.max(contents.getZoomLevel() - 0.5, -3))
+    else if (input.key === '0') contents.setZoomLevel(0)
+    else if (!app.isPackaged && input.shift && input.key.toLowerCase() === 'i') contents.toggleDevTools()
+    else return
+    event.preventDefault()
+  })
+
+  const controller = new Controller(window, store)
+  controller.register()
+
+  window.on('close', () => {
+    store.bounds = { ...window.getNormalBounds(), maximized: window.isMaximized() }
+  })
+  let closing = false
+  app.on('before-quit', (event) => {
+    if (closing) return
+    closing = true
+    event.preventDefault()
+    controller.close().finally(() => app.quit())
+  })
+
+  const devServer = process.env.ELECTRON_RENDERER_URL
+  if (!app.isPackaged && devServer) void window.loadURL(devServer)
+  else void window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+  return window
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  let main: BrowserWindow | null = null
+  app.on('second-instance', () => {
+    if (main?.isMinimized()) main.restore()
+    main?.focus()
+  })
+  app.on('window-all-closed', () => app.quit())
+  void app.whenReady().then(() => {
+    Menu.setApplicationMenu(null)
+    const allowed = (permission: string) => permission === 'clipboard-sanitized-write'
+    session.defaultSession.setPermissionRequestHandler((_contents, permission, done) => done(allowed(permission)))
+    session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowed(permission))
+    main = createWindow()
+  })
+}
