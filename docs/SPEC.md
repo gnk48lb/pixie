@@ -65,6 +65,10 @@ pixie 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每个�
 
 - 工具调用行的标题：参数里有 `description` 就显示它（见 [pinew-bash-description.md](pinew-bash-description.md)），没有就显示命令或文件路径。pi 自带工具没有这个字段。
 - 分组标题（如 `Read 2 files, ran 3 commands`）由 pixie 按调用类型统计。
+- 运行中：分组标题是点状动画加 `Running a command` 和已用时间；正在跑的那一行，文字从左到右扫光。
+- 任务清单：对话流里的一张卡片。做完是实心对勾，进行中是转圈，待做是虚线圈。pi 自带工具里没有任务清单，数据目前只来自 pinew plan 模式的 `plan-todos`；它只区分做完和没做完，agent 运行时把第一个没做完的项画成进行中。
+- 生成中指示：点状动画加 token 数，拿不到实时用量时按收到的文字估算。
+- 系统开了“减少动画”时，以上动画都停掉。
 
 ## 技术栈
 
