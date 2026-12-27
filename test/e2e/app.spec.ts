@@ -5,12 +5,14 @@
  * Set PIXIE_E2E_APP to the path of a packaged pixie executable to run the same tests against it.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron, type ElectronApplication, expect, type Page, test } from '@playwright/test'
 import { createSandbox, type Sandbox } from '../integration/sandbox.ts'
 
-const repo = fileURLToPath(new URL('../..', import.meta.url))
+// No trailing separator: on Windows, Playwright quotes arguments without escaping a final backslash,
+// which then swallows the rest of the command line and Electron never starts.
+const repo = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const shots = join(repo, 'test-results', 'screenshots')
 // A 24×16 block of one color.
 const png =
