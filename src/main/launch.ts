@@ -18,6 +18,14 @@ export function launch(): Launch {
   return { node, cli: join(piRoot(), 'dist', 'bundle', 'cli.js') }
 }
 
+/** The script that lists saved sessions, and the pi library it reads them with. */
+export function sessionLister(): { helper: string; pi: string } {
+  const helper = app.isPackaged
+    ? join(process.resourcesPath, 'list-sessions.mjs')
+    : join(app.getAppPath(), 'src', 'helpers', 'list-sessions.mjs')
+  return { helper, pi: join(piRoot(), 'dist', 'index.js') }
+}
+
 export function piVersion(): string {
   const manifest = JSON.parse(readFileSync(join(piRoot(), 'package.json'), 'utf8')) as { version: string }
   return manifest.version

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { historyEvents } from '../../src/main/pi/history.ts'
-import { type AgentMessage, type PiEvent, translate } from '../../src/main/pi/translate.ts'
+import type { SessionEntry } from '@earendil-works/pi-coding-agent'
+import { branchOf, historyEvents } from '../../src/main/pi/history.ts'
+import { type PiEvent, translate } from '../../src/main/pi/translate.ts'
 
 const ui = (request: object) => translate({ type: 'extension_ui_request', id: 'u1', ...request } as PiEvent)
 
@@ -63,21 +64,47 @@ describe('other records', () => {
 })
 
 describe('history', () => {
+  const entry = (id: string, parentId: string | null, rest: object) => ({ id, parentId, timestamp: '', ...rest }) as unknown as SessionEntry
+  const said = (id: string, parentId: string | null, message: object) => entry(id, parentId, { type: 'message', message })
+
+  it('follows the current branch of the session tree', () => {
+    const entries = [
+      said('a', null, { role: 'user', content: 'one' }),
+      said('b', 'a', { role: 'user', content: 'abandoned' }),
+      said('c', 'a', { role: 'user', content: 'two' }),
+    ]
+    expect(branchOf(entries, 'c').map((each) => each.id)).toEqual(['a', 'c'])
+    expect(branchOf(entries, null)).toEqual([])
+    // A damaged file whose entries point at each other still ends.
+    expect(branchOf([said('x', 'y', {}), said('y', 'x', {})], 'x')).toHaveLength(2)
+  })
+
   it('ends with the unfinished calls settled', () => {
-    const messages = [
-      { role: 'user', content: 'go', timestamp: 1 },
-      {
+    const branch = [
+      said('a', null, { role: 'user', content: 'go', timestamp: 1 }),
+      said('b', 'a', {
         role: 'assistant',
         content: [{ type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'sleep 9' } }],
         stopReason: 'aborted',
         usage: { output: 3 },
-      },
-    ] as unknown as AgentMessage[]
-    expect(historyEvents(messages).map((event) => event.type)).toEqual([
-      'user',
-      'assistant-start',
-      'assistant-end',
-      'run-end',
+      }),
+    ]
+    expect(historyEvents(branch).map((event) => event.type)).toEqual(['user', 'assistant-start', 'assistant-end', 'run-end'])
+  })
+
+  it('shows compaction, extension messages and commands typed in the terminal', () => {
+    const branch = [
+      entry('a', null, { type: 'compaction', summary: 'earlier' }),
+      entry('b', 'a', { type: 'custom_message', customType: 'note', content: 'hi', display: true }),
+      entry('c', 'b', { type: 'custom_message', customType: 'note', content: 'hidden', display: false }),
+      entry('d', 'c', { type: 'model_change', provider: 'mock', modelId: 'mock-model' }),
+      said('e', 'd', { role: 'bashExecution', command: 'ls', output: 'notes.txt' }),
+    ]
+    expect(historyEvents(branch)).toEqual([
+      { type: 'compaction', phase: 'end' },
+      { type: 'custom', label: 'note', text: 'hi' },
+      { type: 'custom', label: 'bash', text: '````\n$ ls\nnotes.txt\n````' },
+      { type: 'run-end', aborted: false },
     ])
   })
 })

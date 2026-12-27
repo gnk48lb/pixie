@@ -68,6 +68,8 @@ export interface View {
   info: SessionInfo | null
   retry: { attempt: number; maxAttempts: number; error: string } | null
   compacting: boolean
+  /** Saved history is on its way. */
+  loading: boolean
   exit: { code: number | null; stderr: string } | null
   nextId: number
 }
@@ -92,6 +94,7 @@ export const initialView: View = {
   info: null,
   retry: null,
   compacting: false,
+  loading: false,
   exit: null,
   nextId: 1,
 }
@@ -115,6 +118,11 @@ export function reduce(view: View, event: ViewEvent, now: number = Date.now()): 
       }
     case 'project':
       return { ...view, projectDir: event.dir }
+    case 'wake':
+      // What the old process put on screen goes; the new one sends its own.
+      return { ...view, statuses: {}, widgets: {}, queue: initialView.queue, dialogs: [], retry: null, compacting: false, exit: null }
+    case 'loading':
+      return { ...view, loading: event.loading }
     case 'run-start':
       if (view.running) return view
       return {

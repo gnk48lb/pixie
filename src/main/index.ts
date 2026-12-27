@@ -62,7 +62,7 @@ function createWindow(): BrowserWindow {
   window.on('close', (event) => {
     if (controller.busy && !closeConfirmed) {
       event.preventDefault()
-      void controller.mayInterrupt('Close pixie?', 'Stop and close').then((goAhead) => {
+      void controller.mayClose().then((goAhead) => {
         if (!goAhead) return
         closeConfirmed = true
         window.close()
