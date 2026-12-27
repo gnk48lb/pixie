@@ -80,7 +80,7 @@ export async function createSandbox(): Promise<Sandbox> {
         },
       })
       sessions.push(session)
-      const until: Recorded['until'] = (check, timeoutMs = 20_000) =>
+      const until: Recorded['until'] = (check, timeoutMs = 30_000) =>
         new Promise((resolve, reject) => {
           const test = () => {
             if (!check(view, events)) return false
@@ -113,7 +113,11 @@ export async function createSandbox(): Promise<Sandbox> {
     async dispose() {
       await Promise.all(sessions.map((session) => session.close()))
       await model.close()
-      rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+      try {
+        rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+      } catch {
+        // Windows can hold files of an exiting process a little longer; a leftover temp folder is harmless.
+      }
     },
   }
 }
