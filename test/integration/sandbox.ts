@@ -37,7 +37,9 @@ export async function createSandbox(): Promise<Sandbox> {
   const agent = join(root, 'agent')
   const project = join(root, 'project')
   const home = join(root, 'home')
-  for (const dir of [join(agent, 'extensions'), project, home]) mkdirSync(dir, { recursive: true })
+  // Windows looks for AppData under USERPROFILE, and Electron does not start when the folders are missing.
+  const appData = [join(home, 'AppData', 'Roaming'), join(home, 'AppData', 'Local')]
+  for (const dir of [join(agent, 'extensions'), project, ...appData]) mkdirSync(dir, { recursive: true })
   const model = await startMockModel()
   writeFileSync(
     join(agent, 'models.json'),

@@ -43,6 +43,8 @@ test.beforeEach(async () => {
   app = await _electron.launch({
     ...(packaged ? { executablePath: packaged, args: flags } : { args: [repo, ...flags] }),
     env: { ...(box.env as Record<string, string>), PIXIE_NODE: process.execPath },
+    // Shorter than the test timeout, so a failed start reports what Electron printed.
+    timeout: 60_000,
   })
   await app.evaluate(({ dialog, shell }, dir) => {
     const opened: string[] = []

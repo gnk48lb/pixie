@@ -7,5 +7,6 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 20_000 },
   outputDir: 'test-results/playwright',
-  reporter: process.env.GITHUB_ACTIONS ? [['list'], ['github']] : [['list']],
+  // No annotation reporter: GitHub keeps ten errors per step, and ci-run.mjs needs one for the end of the log.
+  reporter: 'list',
 })

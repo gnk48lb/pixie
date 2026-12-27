@@ -6,6 +6,7 @@ export default defineConfig({
     // Integration tests start a real pi process; a cold start on Windows takes a while.
     testTimeout: 60_000,
     hookTimeout: 60_000,
-    reporters: process.env.GITHUB_ACTIONS ? ['default', 'github-actions'] : ['default'],
+    // Set, so that Vitest does not add its annotation reporter on CI; see playwright.config.ts.
+    reporters: ['default'],
   },
 })

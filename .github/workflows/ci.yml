@@ -51,9 +51,14 @@ jobs:
       - run: node scripts/ci-run.mjs "Tests" npm test
       - run: node scripts/ci-run.mjs "Build" npm run build
       - run: node scripts/ci-run.mjs "End to end" npx playwright test
+      # A failing test above must not hide whether the installer builds and works.
       - run: node scripts/ci-run.mjs "Package" npm run dist
+        id: package
+        if: ${{ !cancelled() }}
       - run: node scripts/ci-run.mjs "Installed app" node scripts/test-installer.mjs
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         with:
           name: pixie-setup
           path: dist/pixie-setup-*.exe
