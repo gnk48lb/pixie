@@ -1,7 +1,9 @@
-# 现状（2026-12-26）
+# 现状（2026-12-27）
 
-- 阶段：M0 收尾。界面稿在 claude.ai 的设计画布「pixie 界面稿」上。运行中扫光和进度样式按反馈改过、待看，其余部分已确认。
-- pinew 侧：Windows 适配已推到 pinew 的 main。`description` 扩展由 pinew 那边做，见 [pinew-bash-description.md](pinew-bash-description.md)。
-- 待定：要不要让 pinew 再加一个任务清单工具，让清单卡片在 plan 模式之外也有数据。
-- 还没验证：pixie 要用的对接在原生 Windows 上一次都没跑过，现有结论来自 Linux 加模拟模型。M1 一开始先补这一步。
-- 下一步：开始 M1。界面稿源文件到时放进 `design/`。
+- 阶段：M1 代码写完，在 PR 里待审。单会话界面、pi RPC 后端、Windows 安装包、CI 都有了。
+- 验证：Linux 上单元、集成、端到端测试通过，打包出来的程序从中文目录启动正常。Windows 的结果看 PR 上的 CI（装安装包到中文目录后再跑一遍端到端；截图在 `ci-shots` 分支）。
+- 还没验证：在真实的 Windows 机器上配真实模型用过。
+- 会话列表、模型和思考等级切换、改动面板、终端、设置页都还没做（M2、M3）。界面稿在 `design/`，里面有这些部分。
+- pinew 侧：给 `bash` 加 `description` 参数的事由 pinew 那边做；任务清单工具先不加。pixie 不依赖它们。
+- 发布前要补（M4）：代码签名（现在的安装包会被 SmartScreen 拦）、第三方许可证清单、项目名再查一遍。
+- 下一步：M2。

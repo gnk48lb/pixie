@@ -80,7 +80,7 @@ pixie 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每个�
 | 标题菜单 | `set_session_name` `new_session` `fork` `get_fork_messages` `export_html` `compact` |
 | 会话列表 | RPC 没有对应命令，用 pi 导出的 `SessionManager.listAll`（只读） |
 
-- 扩展界面请求：`select` `confirm` `input` `editor` 必须弹窗并回应，否则 agent 一直等；`notify` 做提示条；`setStatus` 放底部状态行（文字带 ANSI 颜色码，要处理）；`setWidget` 放输入框上方。
+- 扩展界面请求：`select` `confirm` `input` `editor` 必须显示出来并回应（对话底部的卡片，不自动聚焦任何按钮），否则 agent 一直等；`notify` 做提示条；`setStatus` 放底部状态行（文字带 ANSI 颜色码，要处理）；`setWidget` 放输入框上方。
 - 项目信任：RPC 模式不会询问。pi 能自己决定时（存过决定，或设置里是 always / never）照 pi 的；需要问的时候由 pixie 弹窗，按结果传 `--approve` 或 `--no-approve`，决定只记在 pixie 自己的数据里。
 - 进程：一个空闲 pi 进程约 100 MB。关窗口时先关 stdin，超时再结束进程。意外退出时显示提示和 stderr 末尾，可以接着原会话重启。多会话时空闲的进程要回收（M2）。
 - pi 不给会话文件加锁：终端和 pixie 同时开同一个会话会让会话树分叉。
