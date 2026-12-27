@@ -1,0 +1,106 @@
+/** pixie's own icons, drawn on an 18px grid. */
+import type { ReactNode } from 'react'
+
+function Icon({ size = 18, width = 1.5, children }: { size?: number; width?: number; children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 18 18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={width}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      {children}
+    </svg>
+  )
+}
+
+export const FolderIcon = () => (
+  <Icon>
+    <path d="M2.5 5A1.5 1.5 0 0 1 4 3.5h3L8.5 5.5H14A1.5 1.5 0 0 1 15.5 7v6A1.5 1.5 0 0 1 14 14.5H4A1.5 1.5 0 0 1 2.5 13z" />
+  </Icon>
+)
+
+export const NewSessionIcon = () => (
+  <Icon>
+    <path d="M8.5 3.5H5A2 2 0 0 0 3 5.5v7.5a2 2 0 0 0 2 2h7.5a2 2 0 0 0 2-2V9.5" />
+    <path d="M12.9 2.9a1.4 1.4 0 0 1 2 2L9.5 10.3l-2.6.6.6-2.6z" />
+  </Icon>
+)
+
+export const PlusIcon = () => (
+  <Icon>
+    <path d="M9 3.5v11M3.5 9h11" />
+  </Icon>
+)
+
+export const ArrowDownIcon = () => (
+  <Icon width={1.7}>
+    <path d="M9 3.5v11M4.5 10 9 14.5l4.5-4.5" />
+  </Icon>
+)
+
+export const CloseIcon = ({ size = 14 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" />
+  </Icon>
+)
+
+export const CopyIcon = () => (
+  <Icon size={15}>
+    <rect x="6" y="6" width="9" height="9" rx="2" />
+    <path d="M12 3.5H5A1.5 1.5 0 0 0 3.5 5v7" />
+  </Icon>
+)
+
+export const CheckIcon = () => (
+  <Icon size={15}>
+    <path d="M3.5 9.5 7 13l7.5-8" />
+  </Icon>
+)
+
+export const ShieldIcon = () => (
+  <Icon>
+    <path d="M9 2.5 14.5 4.5v4c0 3.4-2.3 5.8-5.5 7-3.2-1.2-5.5-3.6-5.5-7v-4z" />
+    <path d="M9 6.5v3M9 12h.01" />
+  </Icon>
+)
+
+export const ChevronRight = () => (
+  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+    <path d="M4.5 2.5 8 6l-3.5 3.5" />
+  </svg>
+)
+
+export const ChevronDown = () => (
+  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+    <path d="M2.5 4.5 6 8l3.5-3.5" />
+  </svg>
+)
+
+export const StopIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+    <rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor" />
+  </svg>
+)
+
+export const SendIcon = () => (
+  <Icon size={16} width={1.8}>
+    <path d="M9 14.5v-11M4.5 8 9 3.5 13.5 8" />
+  </Icon>
+)
+
+/** pixie's mark: a lowercase p whose bowl holds a dot. */
+export function Mark({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <path d="M7 21V5.5M7 8.5a6 5.5 0 1 1 0 7" fill="none" stroke="#ec8a86" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="12.6" cy="12" r="1.9" fill="#ec8a86" />
+    </svg>
+  )
+}

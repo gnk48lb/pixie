@@ -1,0 +1,90 @@
+/**
+ * pixie promises to leave the user's pi configuration alone. These tests compare the whole config folder
+ * before and after using every backend operation, so that any new write shows up, pi's own included.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import { changes, createSandbox, type Sandbox, snapshot } from './sandbox.ts'
+
+let box: Sandbox
+beforeEach(async () => {
+  box = await createSandbox()
+})
+afterEach(async () => {
+  await box.dispose()
+})
+
+/** Everything the UI can ask of the backend. */
+async function useEverything(): Promise<void> {
+  box.model.queue(
+    { tools: [{ name: 'bash', args: { command: 'echo danger' } }] },
+    { text: 'Done.' },
+    { text: 'word '.repeat(100), delayMs: 40 },
+  )
+  const run = await box.open()
+  await run.session.send('Do it', [], 'steer')
+  const asked = await run.until((view) => view.dialogs.length === 1)
+  run.session.answerDialog(asked.dialogs[0]!.id, { value: 'Allow once' })
+  await run.settled()
+
+  await run.session.commands()
+  await run.session.send('/plan-demo', [], 'steer')
+  await run.session.send('Again', [], 'steer')
+  await run.until((view) => view.running)
+  await run.session.send('queued', [], 'followUp')
+  await run.session.clearQueue()
+  await run.session.stop()
+  await run.settled()
+
+  await run.session.newSession()
+  await run.session.send('Fresh start', [], 'steer')
+  await run.settled()
+  const file = run.session.sessionFile!
+  await run.session.close()
+
+  const resumed = await box.open(['--session', file])
+  await resumed.session.loadHistory()
+  await resumed.session.close()
+}
+
+const outsideSessions = (paths: string[]) => paths.filter((path) => !path.startsWith('sessions/'))
+
+it('leaves every existing file as it was', async () => {
+  const before = snapshot(box.agent)
+  await useEverything()
+  const after = changes(before, snapshot(box.agent))
+
+  expect(after.changed).toEqual([])
+  expect(after.removed).toEqual([])
+  // pi creates its two empty caches on first start.
+  expect(outsideSessions(after.added)).toEqual(['auth.json', 'models-store.json'])
+  for (const file of outsideSessions(after.added)) expect(readFileSync(join(box.agent, file), 'utf8').trim()).toBe('{}')
+  expect(after.added.some((path) => path.endsWith('.jsonl'))).toBe(true)
+  expect(existsSync(join(box.project, '.pi'))).toBe(false)
+})
+
+// pi rewrites outdated config whenever it starts, in a terminal as much as under pixie. The list is
+// exactly what the pinned pi does; a longer one after an upgrade must be looked at.
+it('adds only pi’s own startup migrations on an old config', async () => {
+  writeFileSync(
+    join(box.agent, 'settings.json'),
+    JSON.stringify({
+      defaultProvider: 'mock',
+      defaultModel: 'mock-model',
+      queueMode: 'all',
+      apiKeys: { openai: 'sk-test-not-real' },
+    }),
+  )
+  writeFileSync(join(box.agent, 'keybindings.json'), JSON.stringify({ submit: 'enter', cursorUp: ['up'] }))
+  mkdirSync(join(box.agent, 'commands'))
+  writeFileSync(join(box.agent, 'commands', 'hi.md'), 'Say hi\n')
+
+  const before = snapshot(box.agent)
+  await useEverything()
+  const after = changes(before, snapshot(box.agent))
+
+  expect(after.changed).toEqual(['keybindings.json', 'settings.json'])
+  expect(after.removed).toEqual(['commands/', 'commands/hi.md'])
+  expect(outsideSessions(after.added)).toEqual(['auth.json', 'models-store.json', 'prompts/', 'prompts/hi.md'])
+})

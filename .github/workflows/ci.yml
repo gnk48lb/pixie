@@ -1,0 +1,112 @@
+# Steps that run project code go through scripts/ci-run.mjs, which turns a failure into an annotation.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx install-electron
+      - run: node scripts/ci-run.mjs "Type check" npm run typecheck
+      - run: node scripts/ci-run.mjs "Tests" npm test
+      - run: node scripts/ci-run.mjs "Build" npm run build
+      - run: node scripts/ci-run.mjs "End to end" xvfb-run -a npx playwright test
+
+  windows:
+    name: Windows tests and installer
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx install-electron
+      - run: node scripts/ci-run.mjs "Tests" npm test
+      - run: node scripts/ci-run.mjs "Build" npm run build
+      - run: node scripts/ci-run.mjs "End to end" npx playwright test
+      # A failing test above must not hide whether the installer builds and works.
+      - run: node scripts/ci-run.mjs "Package" npm run dist
+        id: package
+        if: ${{ !cancelled() }}
+      - run: node scripts/ci-run.mjs "Installed app" node scripts/test-installer.mjs
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        with:
+          name: pixie-setup
+          path: dist/pixie-setup-*.exe
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: test-results/screenshots
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # A separate job, so that the only one allowed to write to the repository runs no project code.
+  screenshots:
+    name: Publish screenshots
+    needs: windows
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: screenshots
+          path: shots
+      - name: Replace the ci-shots branch
+        env:
+          TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          shopt -s nullglob
+          files=(shots/*.png)
+          if [ ${#files[@]} -eq 0 ]; then echo "No screenshots."; exit 0; fi
+          cd shots
+          {
+            echo "# CI screenshots"
+            echo
+            echo "pixie on Windows with a mock model and made-up content, at commit $COMMIT."
+            echo "Every CI run replaces this branch; it is never merged."
+            for file in *.png; do printf '\n## %s\n\n![%s](%s)\n' "${file%.png}" "${file%.png}" "$file"; done
+          } > README.md
+          git init -q -b ci-shots
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -qm "Screenshots of $COMMIT"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" ci-shots

@@ -1,0 +1,48 @@
+{
+  "name": "pixie",
+  "productName": "pixie",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unofficial Windows desktop UI for the pi coding agent",
+  "license": "MIT",
+  "author": "gnk48lb",
+  "type": "module",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json && tsc -p tsconfig.e2e.json",
+    "test": "vitest run",
+    "e2e": "electron-vite build && playwright test",
+    "dist": "electron-vite build && node scripts/stage-node.mjs && electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.12.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@shikijs/langs": "4.8.2",
+    "@shikijs/themes": "4.8.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "playwright": "1.66.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "shiki": "4.8.2",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

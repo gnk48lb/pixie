@@ -1,0 +1,30 @@
+appId: io.github.gnk48lb.pixie
+productName: pixie
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  # Source maps are never read by the app and are a good part of the dependencies' size.
+  - '!**/*.map'
+# pi runs under the bundled Node, which cannot read inside an asar archive.
+asarUnpack:
+  - node_modules/**
+extraResources:
+  - from: build/node
+    to: node
+  - from: LICENSE
+    to: LICENSE.pixie.txt
+# pi's native modules are built for Node, not for Electron: leave them as npm installed them.
+npmRebuild: false
+publish: null
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  artifactName: pixie-setup-${version}.${ext}
