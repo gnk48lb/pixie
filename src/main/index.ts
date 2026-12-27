@@ -58,7 +58,17 @@ function createWindow(): BrowserWindow {
   const controller = new Controller(window, store)
   controller.register()
 
-  window.on('close', () => {
+  let closeConfirmed = false
+  window.on('close', (event) => {
+    if (controller.busy && !closeConfirmed) {
+      event.preventDefault()
+      void controller.mayInterrupt('Close pixie?', 'Stop and close').then((goAhead) => {
+        if (!goAhead) return
+        closeConfirmed = true
+        window.close()
+      })
+      return
+    }
     store.bounds = { ...window.getNormalBounds(), maximized: window.isMaximized() }
   })
   let closing = false

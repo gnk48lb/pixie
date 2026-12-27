@@ -225,6 +225,48 @@ test('offers to restart a pi that crashed, and picks the conversation back up', 
   expect(JSON.stringify(box.model.requests.at(-1))).toContain('记住这句话。')
 })
 
+test('asks before cutting a run short', async () => {
+  await openProject()
+  // Answers every later question with the same button and records what was asked.
+  const answer = (response: number) =>
+    app.evaluate(({ dialog }, choice) => {
+      const asked: string[] = []
+      Object.assign(globalThis, { asked })
+      dialog.showMessageBox = async (...args: unknown[]) => {
+        asked.push((args.at(-1) as { message: string }).message)
+        return { response: choice, checkboxChecked: false }
+      }
+    }, response)
+  const asked = () => app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)
+  const closeWindow = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close())
+  const running = page.getByRole('button', { name: /Running a command/ })
+  const longRun = async () => {
+    box.model.queue({ tools: [{ name: 'bash', args: { command: 'sleep 20', description: '跑全部测试' } }] })
+    await say('跑一遍全部测试。')
+    await expect(running).toBeVisible()
+  }
+
+  await answer(1) // Keep working
+  await longRun()
+  await page.getByRole('button', { name: 'New session' }).click()
+  await expect.poll(asked).toEqual(['Start a new session?'])
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await expect.poll(asked).toEqual(['Start a new session?', 'Switch folders?'])
+  await closeWindow()
+  await expect.poll(asked).toEqual(['Start a new session?', 'Switch folders?', 'Close pixie?'])
+  await expect(running).toBeVisible()
+
+  await answer(0) // Go ahead
+  await page.getByRole('button', { name: 'New session' }).click()
+  await expect(page.getByText('What should pi do in 笔记工具 notes?')).toBeVisible()
+  await expect(running).toHaveCount(0)
+
+  await longRun()
+  const exited = app.waitForEvent('close')
+  await closeWindow()
+  await exited
+})
+
 test('asks before trusting a folder that brings its own pi files', async () => {
   mkdirSync(join(box.project, '.pi'))
   writeFileSync(join(box.project, '.pi', 'settings.json'), '{}')

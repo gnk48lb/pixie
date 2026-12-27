@@ -73,6 +73,7 @@ describe('a run', () => {
     const run = await box.open()
     await run.session.send('Write a lot', [], 'steer')
     await run.until((view) => texts(view).length > 0)
+    expect(run.session.busy).toBe(true)
 
     await run.session.send('be shorter', [], 'steer')
     await run.session.send('then stop', [], 'followUp')
@@ -81,6 +82,7 @@ describe('a run', () => {
 
     const view = await run.settled()
     expect(view.running).toBe(false)
+    expect(run.session.busy).toBe(false)
     expect(view.queue).toEqual({ steering: [], followUp: [] })
     expect(assistants(view).at(-1)!.aborted).toBe(true)
     expect(users(view)).toEqual(['Write a lot'])

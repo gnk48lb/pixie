@@ -73,7 +73,7 @@ pixie 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每个�
 |---|---|
 | 发送（带图片）、插话、排队、停止 | `prompt` `steer` `follow_up` `clear_queue` `abort` |
 | 流式输出 | `message_*`、`tool_execution_*`、`queue_update`、`agent_start` / `agent_settled`、`auto_retry_*`、`compaction_*` 事件 |
-| 读历史（崩溃后恢复、打开旧会话） | `get_messages` |
+| 读历史（崩溃后恢复、打开旧会话） | `get_entries`，按 `leafId` 取当前分支。`get_messages` 只给当前上下文，压缩过的会话会缺前面的消息 |
 | 模型和思考等级 | `get_state` `get_available_models` `set_model` `get_available_thinking_levels` `set_thinking_level` |
 | 上下文圆环 | `get_session_stats` 的 `contextUsage` |
 | `/` 菜单 | `get_commands` |
@@ -96,6 +96,7 @@ pixie 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每个�
 - 运行中：分组标题是点状动画加 `Running a command` 和已用时间；正在跑的那一行，文字从左到右扫光。
 - 任务清单：对话流里的一张卡片。任何 widget 只要每行都以 `☐` 或 `☑` 开头就这么画（pi 官方示例 plan-mode 用的就是这个格式）。做完是实心对勾，进行中是转圈，待做是虚线圈；清单只分做完和没做完，agent 运行时把第一个没做完的项画成进行中。pi 自带工具里没有任务清单。
 - 生成中指示：点状动画加 token 数，拿不到实时用量时按收到的文字估算。
+- 正在运行或压缩上下文时，关窗口、换文件夹、点新会话要先确认，默认继续运行。
 - 输入框：回车发送，Shift+回车换行；运行中回车是插话，Alt+回车排队；中文输入法组词时的回车不发送；可以粘贴和拖入图片。
 - 系统开了“减少动画”时，以上动画都停掉。
 

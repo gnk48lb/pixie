@@ -35,6 +35,7 @@ export class Controller {
   private allowed = new Set<string>()
   private queue: SessionEvent[] = []
   private flushing: NodeJS.Timeout | null = null
+  private asking = false
 
   constructor(
     private window: BrowserWindow,
@@ -49,7 +50,7 @@ export class Controller {
       send: (text, images, mode) => this.send(text, images, mode),
       stop: async () => (await this.session?.stop()) ?? [],
       clearQueue: async () => (await this.session?.clearQueue()) ?? [],
-      newSession: async () => this.session?.newSession(),
+      newSession: () => this.newSession(),
       restart: () => this.restart(),
       answerDialog: async (id, answer: DialogAnswer) => this.session?.answerDialog(id, answer),
       commands: async () => (await this.session?.commands()) ?? [],
@@ -60,6 +61,32 @@ export class Controller {
         if (event.senderFrame !== this.window.webContents.mainFrame) throw new Error('Unknown sender')
         return (handler as (...values: unknown[]) => unknown)(...args)
       })
+    }
+  }
+
+  get busy(): boolean {
+    return this.session?.busy ?? false
+  }
+
+  /** Asks before cutting a run short. False means it should go on. */
+  async mayInterrupt(question: string, goAhead: string): Promise<boolean> {
+    if (!this.busy) return true
+    if (this.asking) return false
+    this.asking = true
+    try {
+      const { response } = await dialog.showMessageBox(this.window, {
+        type: 'warning',
+        title: 'pixie',
+        message: question,
+        detail: 'pi is still working. Going ahead stops the current run.',
+        buttons: [goAhead, 'Keep working'],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      })
+      return response === 0
+    } finally {
+      this.asking = false
     }
   }
 
@@ -93,7 +120,13 @@ export class Controller {
     if (!existsSync(dir) || !statSync(dir).isDirectory()) return { ok: false, error: `Folder not found: ${dir}` }
     const trustArgs = await this.askTrust(dir)
     if (!trustArgs) return { ok: false, error: null }
+    // Asked last: a run may well finish while the person is still picking a folder.
+    if (!(await this.mayInterrupt('Switch folders?', 'Stop and switch'))) return { ok: false, error: null }
     return this.start(dir, trustArgs)
+  }
+
+  private async newSession(): Promise<void> {
+    if (await this.mayInterrupt('Start a new session?', 'Stop and start new')) await this.session?.newSession()
   }
 
   private async restart(): Promise<void> {

@@ -37,6 +37,8 @@ export class PiSession {
   private dialogs = new Map<string, Dialog>()
   private timers = new Set<NodeJS.Timeout>()
   private closed = false
+  private running = false
+  private compacting = false
 
   constructor(private options: PiSessionOptions) {
     this.process = new PiProcess({
@@ -45,9 +47,15 @@ export class PiSession {
       onExit: (code, stderr) => {
         this.clearTimers()
         this.dialogs.clear()
+        this.running = this.compacting = false
         if (!this.closed) options.emit([{ type: 'exit', code, stderr }])
       },
     })
+  }
+
+  /** A run or a compaction is under way, which closing or replacing the session would cut short. */
+  get busy(): boolean {
+    return this.running || this.compacting
   }
 
   /** Resolves once pi answers, which means it has loaded its settings and extensions. */
@@ -133,6 +141,9 @@ export class PiSession {
     const events = translate(record)
     for (const event of events) {
       if (event.type === 'dialog') this.track(event.dialog)
+      else if (event.type === 'run-start') this.running = true
+      else if (event.type === 'run-end') this.running = false
+      else if (event.type === 'compaction') this.compacting = event.phase === 'start'
     }
     this.emit(events)
     const changed =
