@@ -34,6 +34,14 @@ export default function (pi: ExtensionAPI) {
     },
   })
 
+  pi.registerCommand('crash', {
+    description: 'Stop pi the hard way',
+    handler: async () => {
+      process.stderr.write('fixture: simulated crash\n')
+      process.exit(3)
+    },
+  })
+
   pi.registerCommand('plan-demo', {
     description: 'Show a checklist and a status line',
     handler: async (_args, ctx) => {

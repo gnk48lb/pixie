@@ -31,6 +31,8 @@ export interface SessionInfo {
   sessionFile: string | null
   context: { tokens: number | null; window: number; percent: number | null } | null
   costUsd: number | null
+  /** Totals of the whole session, as the provider reported them. */
+  tokens: { input: number; output: number } | null
 }
 
 export type Dialog =

@@ -26,6 +26,7 @@ export interface PiSessionOptions {
 
 interface Stats {
   cost: number
+  tokens?: { input: number; output: number }
   contextUsage?: { tokens: number | null; contextWindow: number; percent: number | null }
 }
 
@@ -184,5 +185,6 @@ function infoOf(state: RpcSessionState, stats: Stats): SessionInfo {
     sessionFile: state.sessionFile ?? null,
     context: usage ? { tokens: usage.tokens, window: usage.contextWindow, percent: usage.percent } : null,
     costUsd: typeof stats.cost === 'number' ? stats.cost : null,
+    tokens: stats.tokens ? { input: stats.tokens.input, output: stats.tokens.output } : null,
   }
 }

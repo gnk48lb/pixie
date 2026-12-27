@@ -1,0 +1,218 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #151515;
+  --color-fg: #e9e8e4;
+  --color-bright: #f0efec;
+  --color-soft: #c3c2b7;
+  --color-muted: #a9a7a1;
+  --color-faint: #8e8c86;
+  --color-line: #2c2c2c;
+  --color-line-strong: #3a3a39;
+  --color-raised: #20201f;
+  --color-sunken: #1a1a19;
+  --color-bubble: #242423;
+  --color-menu: #1f1f1e;
+  --color-hover: #2c2c2a;
+  --color-accent: #ec8a86;
+  --color-link: #6da7ec;
+  --color-ring: #5b9cf0;
+  --color-add: #9fd472;
+  --color-remove: #f09a9a;
+  --color-warn: #e0b064;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', system-ui,
+    sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+    color-scheme: dark;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 1px;
+  }
+  ::selection {
+    background: #34537a;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: #4a4a48 padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #5f5f5c padding-box;
+  }
+}
+
+/* The window has no native title bar: the header drags the window, its buttons do not. */
+.titlebar {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.titlebar button {
+  -webkit-app-region: no-drag;
+}
+
+.shimmer {
+  background: linear-gradient(90deg, #a9a7a1 0%, #a9a7a1 38%, #fff 50%, #a9a7a1 62%, #a9a7a1 100%);
+  background-size: 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+.dot {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+.spinner {
+  animation: turn 1s linear infinite;
+  transform-origin: 8px 8px;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+    background: none;
+    color: var(--color-fg);
+  }
+  .dot,
+  .spinner {
+    animation: none;
+  }
+}
+
+.markdown {
+  overflow-wrap: anywhere;
+  & > :first-child {
+    margin-top: 0;
+  }
+  & > :last-child {
+    margin-bottom: 0;
+  }
+  & :is(h1, h2, h3, h4, h5, h6) {
+    margin: 18px 0 6px;
+    color: var(--color-bright);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  & h1 {
+    font-size: 22px;
+  }
+  & h2 {
+    font-size: 19px;
+  }
+  & h3 {
+    font-size: 17px;
+  }
+  & p {
+    margin: 0 0 9px;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & :is(ul, ol) {
+    margin: 0 0 10px;
+    padding-left: 32px;
+  }
+  & li {
+    margin-bottom: 4px;
+  }
+  & li > :is(ul, ol) {
+    margin: 4px 0 0;
+  }
+  & li > p {
+    margin-bottom: 4px;
+  }
+  & input[type='checkbox'] {
+    margin-right: 6px;
+  }
+  & strong {
+    color: var(--color-bright);
+    font-weight: 600;
+  }
+  & blockquote {
+    margin: 0 0 10px;
+    padding-left: 12px;
+    border-left: 3px solid var(--color-line-strong);
+    color: var(--color-muted);
+  }
+  & table {
+    display: block;
+    max-width: 100%;
+    margin: 0 0 12px;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+  & :is(th, td) {
+    padding: 4px 10px;
+    border: 1px solid #333331;
+    text-align: left;
+  }
+  & th {
+    background: var(--color-sunken);
+  }
+  & hr {
+    margin: 16px 0;
+    border-top: 1px solid #333331;
+  }
+  & :not(pre) > code {
+    padding: 1px 5px;
+    border: 1px solid #343332;
+    border-radius: 6px;
+    background: #212121;
+    color: var(--color-accent);
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+  }
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 20px;
+  tab-size: 4;
+}

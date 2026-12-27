@@ -76,7 +76,8 @@ export function toolResult(
 ): ToolResult {
   const diff = (details as { diff?: unknown } | null | undefined)?.diff
   return {
-    text: textOf(content),
+    // Commands often color their output; the codes are noise outside a terminal.
+    text: stripAnsi(textOf(content)),
     images: imagesOf(content),
     diff: typeof diff === 'string' ? diff : undefined,
     isError,
@@ -166,7 +167,11 @@ export function translate(record: PiEvent): SessionEvent[] {
       ]
     case 'tool_execution_update':
       return [
-        { type: 'tool-update', toolCallId: record.toolCallId, text: textOf(record.partialResult?.content ?? []) },
+        {
+          type: 'tool-update',
+          toolCallId: record.toolCallId,
+          text: stripAnsi(textOf(record.partialResult?.content ?? [])),
+        },
       ]
     case 'tool_execution_end':
       return [
