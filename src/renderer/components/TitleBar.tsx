@@ -3,17 +3,25 @@ import { folderName } from '../../shared/format.ts'
 import { firstMessage } from '../../shared/sidebar.ts'
 import type { View } from '../../shared/view.ts'
 import { newSession, openFolder } from '../store.ts'
-import { FolderIcon, Mark, NewSessionIcon, SidebarIcon } from './icons.tsx'
+import { ChangesIcon, FolderIcon, Mark, NewSessionIcon, SidebarIcon, TerminalIcon } from './icons.tsx'
 
 /** The width of the session list, which the bar's left end lines up with. */
 export const SIDEBAR_WIDTH = 268
 
-function IconButton({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
+interface ButtonProps {
+  label: string
+  title?: string
+  pressed?: boolean
+  onClick: () => void
+  children: ReactNode
+}
+
+function IconButton({ label, title = label, pressed, onClick, children }: ButtonProps) {
   return (
     <button
       aria-label={label}
       aria-pressed={pressed}
-      title={label}
+      title={title}
       onClick={onClick}
       className={`relative flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-hover hover:text-fg ${pressed ? 'bg-[#262625]' : ''}`}
     >
@@ -28,9 +36,13 @@ interface Props {
   onToggleSidebar: () => void
   /** A session that is neither on screen nor in a visible list has a question open. */
   waiting: boolean
+  terminal: boolean
+  onToggleTerminal: () => void
+  changes: boolean
+  onToggleChanges: () => void
 }
 
-export function TitleBar({ view, sidebar, onToggleSidebar, waiting }: Props) {
+export function TitleBar({ view, sidebar, onToggleSidebar, waiting, terminal, onToggleTerminal, changes, onToggleChanges }: Props) {
   return (
     <header
       className="titlebar flex h-[42px] shrink-0 items-center pl-[15px] text-[#b4b2ad]"
@@ -67,6 +79,16 @@ export function TitleBar({ view, sidebar, onToggleSidebar, waiting }: Props) {
         <IconButton label="Open folder" onClick={() => void openFolder()}>
           <FolderIcon />
         </IconButton>
+        {view.projectDir && (
+          <>
+            <IconButton label="Terminal" title="Terminal (Ctrl+`)" pressed={terminal} onClick={onToggleTerminal}>
+              <TerminalIcon />
+            </IconButton>
+            <IconButton label="Changes" title="Changes (Ctrl+Shift+D)" pressed={changes} onClick={onToggleChanges}>
+              <ChangesIcon />
+            </IconButton>
+          </>
+        )}
       </div>
     </header>
   )

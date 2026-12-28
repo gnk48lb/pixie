@@ -29,7 +29,7 @@ describe('Terminals', () => {
     const { terminals, printed } = start()
     const first = terminals.open(box.project, 100, 30)
     expect(first.started).toBe(true)
-    expect(terminals.open(box.project, 120, 40)).toEqual({ id: first.id, started: false })
+    expect(terminals.open(box.project, 120, 40)).toMatchObject({ id: first.id, started: false })
     terminals.write(first.id, 'pi --version\r')
     await expect.poll(() => printed.get(first.id) ?? '', soon).toContain('1.12.0')
     await terminals.closeAll()

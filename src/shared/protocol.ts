@@ -140,6 +140,13 @@ export interface TerminalEvent {
   exit?: number
 }
 
+export interface OpenedTerminal {
+  id: string
+  started: boolean
+  /** Set on Windows: the build whose ConPTY draws the screen, which the terminal view allows for. */
+  conptyBuild?: number
+}
+
 export interface PixieApi {
   startup(): Promise<StartupInfo>
   pickFolder(): Promise<string | null>
@@ -163,7 +170,7 @@ export interface PixieApi {
   setModel(session: string, provider: string, modelId: string): Promise<void>
   setThinkingLevel(session: string, level: string): Promise<void>
   /** The shell of the session's folder, started when there is none. */
-  openTerminal(session: string, cols: number, rows: number): Promise<{ id: string; started: boolean }>
+  openTerminal(session: string, cols: number, rows: number): Promise<OpenedTerminal>
   writeTerminal(id: string, data: string): Promise<void>
   resizeTerminal(id: string, cols: number, rows: number): Promise<void>
   onTerminal(listener: (event: TerminalEvent) => void): () => void

@@ -112,6 +112,10 @@ export async function openSaved(file: string): Promise<void> {
   await show(window.pixie.openSaved(file)).catch(reportError)
 }
 
+export function focusComposer(): void {
+  document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus()
+}
+
 let openingFolder = false
 
 /** Starts a session in `dir`, asking for a folder when none is given. */
@@ -138,7 +142,7 @@ export function newSession(): void {
   if (!view.projectDir) void openFolder()
   // One that nothing was said in is already new.
   else if (view.items.length === 0 && !view.loading && !view.exit) {
-    document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus()
+    focusComposer()
   } else void openFolder(view.projectDir)
 }
 

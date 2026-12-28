@@ -1,6 +1,8 @@
 /** The built-in terminal: one shell per project folder, kept until pixie closes. */
+import { release } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { type IPty, spawn } from 'node-pty'
+import type { OpenedTerminal } from '../shared/protocol.ts'
 import type { Launch } from './pi/process.ts'
 import { pathKey } from './pi/trust.ts'
 import { findOnPath } from './which.ts'
@@ -47,11 +49,16 @@ export class Terminals {
   constructor(private options: TerminalOptions) {}
 
   /** The shell of `dir`, started when there is none. */
-  open(dir: string, cols: number, rows: number): { id: string; started: boolean } {
+  open(dir: string, cols: number, rows: number): OpenedTerminal {
     const id = pathKey(dir)
+    const opened = (started: boolean): OpenedTerminal => ({
+      id,
+      started,
+      ...(process.platform === 'win32' && { conptyBuild: Number(release().split('.')[2]) }),
+    })
     if (this.shells.has(id)) {
       this.resize(id, cols, rows)
-      return { id, started: false }
+      return opened(false)
     }
     const env = this.options.env()
     const { file, args } = defaultShell(env)
@@ -78,7 +85,7 @@ export class Terminals {
       this.shells.delete(id)
       this.options.exit(id, exitCode)
     })
-    return { id, started: true }
+    return opened(true)
   }
 
   write(id: string, data: string): void {
