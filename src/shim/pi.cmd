@@ -1,0 +1,1 @@
+@"%PIXIE_NODE_EXE%" "%PIXIE_PI_CLI%" %*

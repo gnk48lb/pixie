@@ -1,8 +1,18 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { PixieApi, SessionBatch } from '../shared/protocol.ts'
+import type { PixieApi, SessionBatch, TerminalEvent } from '../shared/protocol.ts'
 
-const call = (name: Exclude<keyof PixieApi, 'onEvents'>) => (...args: unknown[]) =>
+const call = (name: Exclude<keyof PixieApi, 'onEvents' | 'onTerminal'>) => (...args: unknown[]) =>
   ipcRenderer.invoke(`pixie:${name}`, ...args) as Promise<never>
+
+const listen =
+  <T>(channel: string) =>
+  (listener: (value: T) => void) => {
+    const handler = (_event: IpcRendererEvent, value: T) => listener(value)
+    ipcRenderer.on(channel, handler)
+    return () => {
+      ipcRenderer.removeListener(channel, handler)
+    }
+  }
 
 const api: PixieApi = {
   startup: call('startup'),
@@ -20,12 +30,12 @@ const api: PixieApi = {
   models: call('models'),
   setModel: call('setModel'),
   setThinkingLevel: call('setThinkingLevel'),
+  openTerminal: call('openTerminal'),
+  writeTerminal: call('writeTerminal'),
+  resizeTerminal: call('resizeTerminal'),
   openExternal: call('openExternal'),
-  onEvents(listener) {
-    const handler = (_event: IpcRendererEvent, batches: SessionBatch[]) => listener(batches)
-    ipcRenderer.on('pixie:events', handler)
-    return () => ipcRenderer.removeListener('pixie:events', handler)
-  },
+  onEvents: listen<SessionBatch[]>('pixie:events'),
+  onTerminal: listen<TerminalEvent>('pixie:terminal'),
 }
 
 contextBridge.exposeInMainWorld('pixie', api)

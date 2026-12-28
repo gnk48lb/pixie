@@ -18,6 +18,11 @@ export function launch(): Launch {
   return { node, cli: join(piRoot(), 'dist', 'bundle', 'cli.js') }
 }
 
+/** The folder with the `pi` command the built-in terminal offers. */
+export function shimDir(): string {
+  return app.isPackaged ? join(process.resourcesPath, 'bin') : join(app.getAppPath(), 'src', 'shim')
+}
+
 /** The script that lists saved sessions, and the pi library it reads them with. */
 export function sessionLister(): { helper: string; pi: string } {
   const helper = app.isPackaged

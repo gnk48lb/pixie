@@ -133,6 +133,13 @@ export type OpenResult = { ok: true; session: string; dir: string } | { ok: fals
 export type SendMode = 'steer' | 'followUp'
 
 /** What the preload script exposes as `window.pixie`. Every call names one operation; nothing forwards raw RPC. */
+/** What a terminal printed, or that its shell ended. */
+export interface TerminalEvent {
+  id: string
+  data?: string
+  exit?: number
+}
+
 export interface PixieApi {
   startup(): Promise<StartupInfo>
   pickFolder(): Promise<string | null>
@@ -155,6 +162,11 @@ export interface PixieApi {
   models(session: string): Promise<{ models: ModelOption[]; levels: string[] }>
   setModel(session: string, provider: string, modelId: string): Promise<void>
   setThinkingLevel(session: string, level: string): Promise<void>
+  /** The shell of the session's folder, started when there is none. */
+  openTerminal(session: string, cols: number, rows: number): Promise<{ id: string; started: boolean }>
+  writeTerminal(id: string, data: string): Promise<void>
+  resizeTerminal(id: string, cols: number, rows: number): Promise<void>
+  onTerminal(listener: (event: TerminalEvent) => void): () => void
   openExternal(url: string): Promise<void>
   onEvents(listener: (batches: SessionBatch[]) => void): () => void
 }

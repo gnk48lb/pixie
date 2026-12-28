@@ -8,6 +8,9 @@ files:
   - package.json
   # Source maps are never read by the app and are a good part of the dependencies' size.
   - '!**/*.map'
+  # node-pty ships its sources, debug symbols and macOS builds; Windows needs none of them.
+  - '!node_modules/node-pty/{src,deps,third_party,scripts,prebuilds/darwin-*}/**'
+  - '!node_modules/node-pty/**/*.pdb'
 # pi runs under the bundled Node, which cannot read inside an asar archive.
 asarUnpack:
   - node_modules/**
@@ -19,6 +22,9 @@ extraResources:
   # Run by the bundled Node, like pi, so it lies outside app.asar.
   - from: src/helpers/list-sessions.mjs
     to: list-sessions.mjs
+  # The `pi` command of the built-in terminal.
+  - from: src/shim
+    to: bin
 # pi's native modules are built for Node, not for Electron: leave them as npm installed them.
 npmRebuild: false
 publish: null

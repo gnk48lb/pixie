@@ -1,0 +1,3 @@
+#!/bin/sh
+# The pi that comes with pixie, for its built-in terminal.
+exec "$PIXIE_NODE_EXE" "$PIXIE_PI_CLI" "$@"
