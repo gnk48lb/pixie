@@ -6,14 +6,14 @@ import { activate, newSession, openSaved, type Workspace } from '../store.ts'
 import { FolderIcon, PlusIcon, SearchIcon } from './icons.tsx'
 import { SIDEBAR_WIDTH } from './TitleBar.tsx'
 
-/** Ages move on without anything else changing. */
-function useMinute(): number {
-  const [now, setNow] = useState(Date.now)
+/** The time of this render. Renders again now and then, because ages move on by themselves. */
+function useAges(): number {
+  const [, again] = useState(0)
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    const timer = setInterval(() => again((count) => count + 1), 30_000)
     return () => clearInterval(timer)
   }, [])
-  return Math.max(now, Date.now())
+  return Date.now()
 }
 
 function State({ row, now }: { row: Row; now: number }) {
@@ -32,7 +32,7 @@ function State({ row, now }: { row: Row; now: number }) {
 
 export function Sidebar({ workspace, piVersion }: { workspace: Workspace; piVersion: string | undefined }) {
   const [query, setQuery] = useState('')
-  const now = useMinute()
+  const now = useAges()
   const groups = sidebarGroups(workspace.saved, workspace.views, workspace.active, query)
 
   return (

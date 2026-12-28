@@ -10,6 +10,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 export function ModelMenu({ info }: { info: SessionInfo }) {
   const session = useSession()
   const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const [choices, setChoices] = useState<{ models: ModelOption[]; levels: string[] } | null>(null)
   const [open, setOpen] = useState(false)
   const { model, thinkingLevel } = info
@@ -32,8 +33,13 @@ export function ModelMenu({ info }: { info: SessionInfo }) {
       reportError(error)
     })
   }
-  const choose = (change: Promise<void>) => {
+  // The focus goes back where it was, or a keyboard user would lose their place.
+  const close = () => {
     setOpen(false)
+    button.current!.focus()
+  }
+  const choose = (change: Promise<void>) => {
+    close()
     change.catch(reportError)
   }
 
@@ -46,10 +52,10 @@ export function ModelMenu({ info }: { info: SessionInfo }) {
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !open) return
         event.stopPropagation()
-        setOpen(false)
+        close()
       }}
     >
-      <button aria-haspopup="true" aria-expanded={open} onClick={toggle} className="flex min-w-0 gap-[9px] rounded-md px-1.5 hover:bg-hover hover:text-fg">
+      <button ref={button} aria-haspopup="true" aria-expanded={open} onClick={toggle} className="flex min-w-0 gap-[9px] rounded-md px-1.5 hover:bg-hover hover:text-fg">
         <span className="max-w-80 truncate" title={model ? `${model.provider}/${model.id}` : undefined}>
           {model ? `${model.name} · ${model.provider}` : 'No model'}
         </span>

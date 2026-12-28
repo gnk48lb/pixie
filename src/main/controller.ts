@@ -37,6 +37,8 @@ export class Controller {
   private allowed = new Set<string>()
   /** The sessions last listed, by file. Only these can be opened. */
   private listed = new Map<string, SavedSession>()
+  /** Saved sessions on their way to being opened, by file. */
+  private opening = new Map<string, Promise<OpenResult>>()
   /** Answers to the trust question given while pixie is running, by folder. */
   private answered = new Map<string, string[]>()
   private queue: SessionBatch[] = []
@@ -150,7 +152,14 @@ export class Controller {
     if (!session) throw new Error('Unknown session')
     // pi does not lock session files: two processes writing one would split its history.
     const already = this.hub.find(session.file)
-    return already ? { ok: true, ...already } : this.open(session.dir, session.file)
+    if (already) return { ok: true, ...already }
+    // A second click while the first is still opening must not start a second process.
+    let pending = this.opening.get(session.file)
+    if (!pending) {
+      pending = this.open(session.dir, session.file).finally(() => this.opening.delete(session.file))
+      this.opening.set(session.file, pending)
+    }
+    return pending
   }
 
   private async open(dir: string, resume?: string): Promise<OpenResult> {

@@ -75,6 +75,7 @@ export function activate(session: string | null): void {
 
 let listing = false
 let listAgain = false
+let listedAt = 0
 
 export function refreshSaved(): void {
   if (listing) {
@@ -82,6 +83,7 @@ export function refreshSaved(): void {
     return
   }
   listing = true
+  listedAt = Date.now()
   window.pixie
     .listSessions()
     .then((saved) => update({ saved }), reportError)
@@ -94,8 +96,11 @@ export function refreshSaved(): void {
     })
 }
 
-// Sessions can be added from a terminal while pixie is in the background.
-window.addEventListener('focus', refreshSaved)
+// Sessions can be added from a terminal while pixie is in the background. Listing reads every
+// session file, so coming back and forth does not repeat it each time.
+window.addEventListener('focus', () => {
+  if (Date.now() - listedAt > 10_000) refreshSaved()
+})
 
 async function show(request: Promise<OpenResult>): Promise<void> {
   const result = await request
@@ -107,8 +112,13 @@ export async function openSaved(file: string): Promise<void> {
   await show(window.pixie.openSaved(file)).catch(reportError)
 }
 
+let openingFolder = false
+
 /** Starts a session in `dir`, asking for a folder when none is given. */
 export async function openFolder(dir?: string): Promise<void> {
+  // A double click must not start two.
+  if (openingFolder) return
+  openingFolder = true
   try {
     const target = dir ?? (await window.pixie.pickFolder())
     if (!target) return
@@ -117,6 +127,7 @@ export async function openFolder(dir?: string): Promise<void> {
   } catch (error) {
     reportError(error)
   } finally {
+    openingFolder = false
     update({ opening: false })
   }
 }

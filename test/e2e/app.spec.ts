@@ -310,7 +310,8 @@ test('lists saved sessions after a restart and reopens one with its history', as
 
   await launch()
   const group = sessions().getByRole('region', { name: '笔记工具 notes' })
-  await group.getByRole('button', { name: /导出用的什么编码/ }).click()
+  // Twice in a row must still start one session: pi does not lock session files.
+  await group.getByRole('button', { name: /导出用的什么编码/ }).dblclick()
   await expect(conversation().getByText('导出用的什么编码？')).toBeVisible({ timeout: 40_000 })
   await expect(conversation().getByRole('button', { name: 'Read a file' })).toBeVisible()
   await expect(conversation().getByText('没有 BOM。')).toBeVisible()
