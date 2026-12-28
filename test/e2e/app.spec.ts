@@ -74,6 +74,9 @@ test.afterEach(async () => {
   expect(problems).toEqual([])
 })
 
+// A command that runs on until it is stopped. Not `sleep`: on Windows, pi cannot kill the one that
+// comes with Git Bash, and the left-over process holds the test's pipes until it is done.
+const busyFor = (seconds: number) => `node -e "setTimeout(() => {}, ${seconds * 1000})"`
 const message = () => page.getByRole('textbox', { name: 'Message' })
 // The session list and the title bar repeat first messages, so text is looked up where it is meant.
 const conversation = () => page.getByRole('main')
@@ -170,7 +173,7 @@ test('checklist, confirmation, steering and stop', async () => {
   await page.getByRole('button', { name: 'Allow once' }).click()
   await expect(page.getByText('已经推送。')).toBeVisible()
 
-  box.model.queue({ text: '好，先跑全部测试。', tools: [{ name: 'bash', args: { command: 'sleep 20', description: '跑全部测试' } }] })
+  box.model.queue({ text: '好，先跑全部测试。', tools: [{ name: 'bash', args: { command: busyFor(20), description: '跑全部测试' } }] })
   await say('再跑一遍全部测试。')
   await expect(page.getByRole('button', { name: /Running a command/ })).toBeVisible()
   await say('表头也改成中文')
@@ -253,7 +256,7 @@ test('keeps sessions running side by side, and asks before closing on one', asyn
   const running = page.getByRole('button', { name: /Running a command/ })
 
   await answer(1) // Keep working
-  box.model.queue({ tools: [{ name: 'bash', args: { command: 'sleep 40', description: '跑全部测试' } }] })
+  box.model.queue({ tools: [{ name: 'bash', args: { command: busyFor(40), description: '跑全部测试' } }] })
   await say('跑一遍全部测试。')
   await expect(running).toBeVisible()
 

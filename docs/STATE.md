@@ -7,5 +7,6 @@
 - Windows 上写端到端测试注意：传给 Electron 的路径末尾不能带反斜杠（Playwright 的引号处理有问题）。
 - 还没做：改动面板、终端、设置页（M3 及以后）。标题菜单（改名、分叉、导出、压缩）还没排进里程碑。界面稿在 `design/`。
 - 已知限制：`settings.json` 里 `sessionDir` 写成相对路径时，侧栏列不出旧会话。
+- 已知限制（pi 的行为）：Windows 上停止或关窗口后，Git Bash 自带的 `sleep` 仍会跑完（进程链在 Git Bash 里断了，pi 的 `taskkill` 够不到）；`node` 起的进程能正常杀掉。CI 上实测。
 - pinew 侧：给 `bash` 加 `description` 参数的事由 pinew 那边做；任务清单工具先不加。pixie 不依赖它们。
 - 发布前要补（M4）：代码签名（现在的安装包会被 SmartScreen 拦）、第三方许可证清单、项目名再查一遍。
