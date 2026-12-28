@@ -280,9 +280,18 @@ test('keeps sessions running side by side, and asks before closing on one', asyn
   await page.getByRole('searchbox', { name: 'Search sessions' }).fill('表头')
   await expect(first).toHaveCount(0)
   await page.getByRole('searchbox', { name: 'Search sessions' }).fill('')
+
+  // A question in a session that is not on screen shows, also with the list put away.
+  await say('/ask-confirm')
+  const question = page.getByRole('group', { name: 'Delete the build folder?' })
+  await expect(question).toBeVisible()
+  await first.click()
   await page.getByRole('button', { name: 'Toggle sidebar' }).click()
   await expect(sessions()).toHaveCount(0)
-  await page.getByRole('button', { name: 'Toggle sidebar' }).click()
+  await page.getByRole('button', { name: /another session is waiting/ }).click()
+  await sessions().getByRole('button', { name: /表头是在哪里写的/ }).click()
+  await page.getByRole('button', { name: 'No', exact: true }).click()
+  await expect(question).toHaveCount(0)
 
   // A run that is not on screen still counts.
   await closeWindow()

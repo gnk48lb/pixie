@@ -58,6 +58,7 @@ export function App() {
   const view = activeView(workspace)
   const [startup, setStartup] = useState<StartupInfo | null>(null)
   const [sidebar, toggleSidebar] = useSidebar()
+  const waiting = !sidebar && [...workspace.views].some(([id, each]) => id !== workspace.active && each.dialogs.length > 0)
 
   useEffect(() => {
     window.pixie.startup().then((info) => {
@@ -68,7 +69,7 @@ export function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <TitleBar view={view} sidebar={sidebar} onToggleSidebar={toggleSidebar} />
+      <TitleBar view={view} sidebar={sidebar} onToggleSidebar={toggleSidebar} waiting={waiting} />
       <div className="flex min-h-0 flex-1">
         {sidebar && <Sidebar workspace={workspace} piVersion={startup?.piVersion} />}
         <div className="flex min-w-0 flex-1 flex-col">

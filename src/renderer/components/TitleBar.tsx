@@ -15,14 +15,22 @@ function IconButton({ label, pressed, onClick, children }: { label: string; pres
       aria-pressed={pressed}
       title={label}
       onClick={onClick}
-      className={`flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-hover hover:text-fg ${pressed ? 'bg-[#262625]' : ''}`}
+      className={`relative flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-hover hover:text-fg ${pressed ? 'bg-[#262625]' : ''}`}
     >
       {children}
     </button>
   )
 }
 
-export function TitleBar({ view, sidebar, onToggleSidebar }: { view: View; sidebar: boolean; onToggleSidebar: () => void }) {
+interface Props {
+  view: View
+  sidebar: boolean
+  onToggleSidebar: () => void
+  /** A session that is neither on screen nor in a visible list has a question open. */
+  waiting: boolean
+}
+
+export function TitleBar({ view, sidebar, onToggleSidebar, waiting }: Props) {
   return (
     <header
       className="titlebar flex h-[42px] shrink-0 items-center pl-[15px] text-[#b4b2ad]"
@@ -33,8 +41,13 @@ export function TitleBar({ view, sidebar, onToggleSidebar }: { view: View; sideb
       }}
     >
       <div className="flex shrink-0 items-center gap-[5px]" style={{ width: sidebar ? SIDEBAR_WIDTH - 15 : undefined }}>
-        <IconButton label="Toggle sidebar" pressed={sidebar} onClick={onToggleSidebar}>
+        <IconButton
+          label={waiting ? 'Toggle sidebar: another session is waiting for your answer' : 'Toggle sidebar'}
+          pressed={sidebar}
+          onClick={onToggleSidebar}
+        >
           <SidebarIcon />
+          {waiting && <span className="absolute top-1 right-1 size-2 rounded-full bg-warn" />}
         </IconButton>
         <span className="pl-1">
           <Mark />

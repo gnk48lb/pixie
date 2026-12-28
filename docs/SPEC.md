@@ -74,15 +74,16 @@ pixie 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每个�
 | 发送（带图片）、插话、排队、停止 | `prompt` `steer` `follow_up` `clear_queue` `abort` |
 | 流式输出 | `message_*`、`tool_execution_*`、`queue_update`、`agent_start` / `agent_settled`、`auto_retry_*`、`compaction_*` 事件 |
 | 读历史（崩溃后恢复、打开旧会话） | `get_entries`，按 `leafId` 取当前分支。`get_messages` 只给当前上下文，压缩过的会话会缺前面的消息 |
-| 模型和思考等级 | `get_state` `get_available_models` `set_model` `get_available_thinking_levels` `set_thinking_level` |
+| 模型和思考等级 | `get_state` `get_available_models` `set_model` `get_available_thinking_levels` `set_thinking_level`。切换只记在当前会话里，pi 不写 `settings.json` |
 | 上下文圆环 | `get_session_stats` 的 `contextUsage` |
 | `/` 菜单 | `get_commands` |
 | 标题菜单 | `set_session_name` `new_session` `fork` `get_fork_messages` `export_html` `compact` |
-| 会话列表 | RPC 没有对应命令，用 pi 导出的 `SessionManager.listAll`（只读） |
+| 会话列表 | RPC 没有对应命令，用 pi 导出的 `SessionManager.listAll`（只读），在单独的 Node 进程里跑（`src/helpers/`），不把 pi 装进 Electron 主进程 |
 
 - 扩展界面请求：`select` `confirm` `input` `editor` 必须显示出来并回应（对话底部的卡片，不自动聚焦任何按钮），否则 agent 一直等；`notify` 做提示条；`setStatus` 放底部状态行（文字带 ANSI 颜色码，要处理）；`setWidget` 放输入框上方。
 - 项目信任：RPC 模式不会询问。pi 能自己决定时（存过决定，或设置里是 always / never）照 pi 的；需要问的时候由 pixie 弹窗，按结果传 `--approve` 或 `--no-approve`，决定只记在 pixie 自己的数据里。
-- 进程：一个空闲 pi 进程约 100 MB。关窗口时先关 stdin，超时再结束进程。意外退出时显示提示和 stderr 末尾，可以接着原会话重启。多会话时空闲的进程要回收（M2）。
+- 进程：一个空闲 pi 进程约 100 MB。关窗口时先关 stdin，超时再结束进程。意外退出时显示提示和 stderr 末尾，可以接着原会话重启。
+- 多会话：打开的会话各有一个进程，互不打断。不在屏幕上、没在运行、没在等回答的进程，超过 10 分钟没用或超过 3 个就关掉，下次用到时带 `--session` 接着原会话启动。同一个会话文件在 pixie 里只开一个进程。
 - pi 不给会话文件加锁：终端和 pixie 同时开同一个会话会让会话树分叉。
 - 环境：需要 Git Bash（pi 的 `bash` 工具要用）。
 - 没配置过模型的新用户：在内置终端里跑 `pi auth login`（靠后的里程碑）。
@@ -96,7 +97,7 @@ pixie 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每个�
 - 运行中：分组标题是点状动画加 `Running a command` 和已用时间；正在跑的那一行，文字从左到右扫光。
 - 任务清单：对话流里的一张卡片。任何 widget 只要每行都以 `☐` 或 `☑` 开头就这么画（pi 官方示例 plan-mode 用的就是这个格式）。做完是实心对勾，进行中是转圈，待做是虚线圈；清单只分做完和没做完，agent 运行时把第一个没做完的项画成进行中。pi 自带工具里没有任务清单。
 - 生成中指示：点状动画加 token 数，拿不到实时用量时按收到的文字估算。
-- 正在运行或压缩上下文时，关窗口、换文件夹、点新会话要先确认，默认继续运行。
+- 切换会话、换文件夹、新建会话都不打断别的会话。关窗口时还有会话在运行或压缩上下文，要先确认，默认继续运行。
 - 输入框：回车发送，Shift+回车换行；运行中回车是插话，Alt+回车排队；中文输入法组词时的回车不发送；可以粘贴和拖入图片。
 - 系统开了“减少动画”时，以上动画都停掉。
 
