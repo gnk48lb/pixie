@@ -23,6 +23,7 @@ for (const file of [
   'pixie.exe',
   'resources/node/node.exe',
   'resources/node/LICENSE',
+  'resources/list-sessions.mjs',
   'resources/app.asar.unpacked/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js',
 ]) {
   if (!existsSync(join(target, file))) throw new Error(`Missing after install: ${file}`)

@@ -33,7 +33,7 @@ export class PiProcess {
   private pending = new Map<string, Pending>()
   private nextId = 1
   private stderr = ''
-  private exited = false
+  private ended = false
   private exit: Promise<void>
 
   constructor(private options: PiProcessOptions) {
@@ -54,8 +54,8 @@ export class PiProcess {
     this.child.stdin.on('error', () => {})
     this.exit = new Promise((resolve) => {
       const done = (code: number | null) => {
-        if (this.exited) return
-        this.exited = true
+        if (this.ended) return
+        this.ended = true
         stdout.end()
         const error = new Error(`pi exited (${code ?? 'signal'})`)
         for (const pending of this.pending.values()) pending.reject(error)
@@ -72,9 +72,13 @@ export class PiProcess {
     })
   }
 
+  get exited(): boolean {
+    return this.ended
+  }
+
   /** Sends a command and resolves with the response's `data`. */
   request<T = unknown>(command: RpcCommand): Promise<T> {
-    if (this.exited) return Promise.reject(new Error('pi is not running'))
+    if (this.ended) return Promise.reject(new Error('pi is not running'))
     const id = `pixie-${this.nextId++}`
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: resolve as (data: unknown) => void, reject })
@@ -83,12 +87,12 @@ export class PiProcess {
   }
 
   write(record: unknown): void {
-    if (!this.exited && this.child.stdin.writable) this.child.stdin.write(`${JSON.stringify(record)}\n`)
+    if (!this.ended && this.child.stdin.writable) this.child.stdin.write(`${JSON.stringify(record)}\n`)
   }
 
   /** Asks pi to shut down by closing stdin, and kills the process tree if it does not. */
   async close(timeoutMs = 5000): Promise<void> {
-    if (this.exited) return
+    if (this.ended) return
     this.child.stdin.end()
     const timer = setTimeout(() => this.kill(), timeoutMs)
     await this.exit
@@ -96,7 +100,7 @@ export class PiProcess {
   }
 
   kill(): void {
-    if (this.exited || this.child.pid === undefined) return
+    if (this.ended || this.child.pid === undefined) return
     if (process.platform === 'win32') {
       // Only the tree kill also ends the commands pi is running.
       spawn('taskkill', ['/pid', String(this.child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })

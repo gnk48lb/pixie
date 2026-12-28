@@ -9,8 +9,10 @@ import { initialView, reduce, type View } from '../../src/shared/view.ts'
 import { type MockModel, startMockModel } from '../mock-model.ts'
 import { cleanEnv } from './env.ts'
 
-const repo = fileURLToPath(new URL('../..', import.meta.url))
+export const repo = fileURLToPath(new URL('../..', import.meta.url))
 export const piCli = join(repo, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js')
+
+export const SETTINGS = JSON.stringify({ defaultProvider: 'mock', defaultModel: 'mock-model' })
 
 export interface Recorded {
   session: PiSession
@@ -49,12 +51,15 @@ export async function createSandbox(): Promise<Sandbox> {
           baseUrl: model.url,
           apiKey: 'dummy',
           api: 'openai-completions',
-          models: [{ id: 'mock-model', name: 'Mock Model', reasoning: true, input: ['text', 'image'] }],
+          models: [
+            { id: 'mock-model', name: 'Mock Model', reasoning: true, input: ['text', 'image'] },
+            { id: 'mock-mini', name: 'Mock Mini', reasoning: true, contextWindow: 64000 },
+          ],
         },
       },
     }),
   )
-  writeFileSync(join(agent, 'settings.json'), JSON.stringify({ defaultProvider: 'mock', defaultModel: 'mock-model' }))
+  writeFileSync(join(agent, 'settings.json'), SETTINGS)
   copyFileSync(join(repo, 'test', 'fixtures', 'extension.ts'), join(agent, 'extensions', 'fixture.ts'))
 
   const env = cleanEnv({ HOME: home, USERPROFILE: home, PI_CODING_AGENT_DIR: agent })

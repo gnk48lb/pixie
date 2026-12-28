@@ -200,14 +200,58 @@ describe('sessions', () => {
     expect(replayed.running).toBe(false)
   })
 
-  it('starts a new conversation in the same process', async () => {
+  it('follows an extension command that moves pi to another session', async () => {
     const run = await box.open()
     await run.session.send('Hello', [], 'steer')
     await run.settled()
     const before = run.session.sessionFile
-    await run.session.newSession()
-    expect(run.view().items).toEqual([])
+    await run.session.send('/fresh', [], 'steer')
     expect(run.session.sessionFile).not.toBe(before)
+    expect(run.view().items).toEqual([])
+    expect(run.view().loading).toBe(false)
+  })
+
+  it('replays what compaction took out of the context', async () => {
+    writeFileSync(
+      join(box.agent, 'settings.json'),
+      JSON.stringify({ defaultProvider: 'mock', defaultModel: 'mock-model', compaction: { keepRecentTokens: 1 } }),
+    )
+    box.model.queue({ text: 'First answer.' }, { text: 'Second answer.' }, { text: 'A summary.' })
+    const first = await box.open()
+    await first.session.send('The first question', [], 'steer')
+    await first.settled()
+    await first.session.send('The second question', [], 'steer')
+    await first.settled()
+    await first.session.send('/squash', [], 'steer')
+    await first.until((_view, events) => events.some((event) => event.type === 'compaction' && event.phase === 'end'))
+    await first.session.close()
+
+    const second = await box.open(['--session', first.session.sessionFile!])
+    await second.session.loadHistory()
+    expect(users(second.view())).toEqual(['The first question', 'The second question'])
+    expect(second.view().items).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'Context compacted' }))
+
+    // The model no longer gets the first question, so only the session file still has it.
+    box.model.queue({ text: 'Third answer.' })
+    await second.session.send('The third question', [], 'steer')
+    await second.until((view) => texts(view).includes('Third answer.'))
+    const sent = JSON.stringify(box.model.requests.at(-1))
+    expect(sent).toContain('A summary.')
+    expect(sent).not.toContain('The first question')
+  })
+
+  it('switches model and thinking level for the session', async () => {
+    const run = await box.open()
+    const { models, levels } = await run.session.models()
+    expect(models.map((model) => model.id)).toEqual(expect.arrayContaining(['mock-model', 'mock-mini']))
+    expect(Object.keys(models[0]!).sort()).toEqual(['contextWindow', 'id', 'name', 'provider'])
+    expect(levels).toContain('low')
+
+    await run.session.setModel('mock', 'mock-mini')
+    await run.session.setThinkingLevel('low')
+    const info = run.events.findLast((event) => event.type === 'info')!
+    expect(info).toMatchObject({ info: { model: { id: 'mock-mini' }, thinkingLevel: 'low' } })
+    await expect(run.session.setModel('mock', 'nothing')).rejects.toThrow()
   })
 
   it('reports when pi cannot start', async () => {

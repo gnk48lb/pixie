@@ -2,19 +2,20 @@
  * A pi session as the rest of pixie sees it. It offers one method per thing the UI can do, so nothing
  * above this file can send pi an arbitrary command.
  */
-import type { RpcCommand, RpcSessionState } from '@earendil-works/pi-coding-agent'
+import type { RpcCommand, RpcSessionState, SessionEntry } from '@earendil-works/pi-coding-agent'
 import type {
   Dialog,
   DialogAnswer,
   ImageAttachment,
+  ModelOption,
   SendMode,
   SessionEvent,
   SessionInfo,
   SlashCommand,
 } from '../../shared/protocol.ts'
-import { historyEvents } from './history.ts'
+import { branchOf, historyEvents } from './history.ts'
 import { type Launch, PiProcess } from './process.ts'
-import { type AgentMessage, type PiEvent, translate } from './translate.ts'
+import { type PiEvent, translate } from './translate.ts'
 
 export interface PiSessionOptions {
   launch: Launch
@@ -23,6 +24,8 @@ export interface PiSessionOptions {
   env: NodeJS.ProcessEnv
   emit: (events: SessionEvent[]) => void
 }
+
+type Level = Extract<RpcCommand, { type: 'set_thinking_level' }>['level']
 
 interface Stats {
   cost: number
@@ -58,14 +61,26 @@ export class PiSession {
     return this.running || this.compacting
   }
 
+  /** An extension is waiting for an answer. */
+  get waiting(): boolean {
+    return this.dialogs.size > 0
+  }
+
+  get exited(): boolean {
+    return this.process.exited
+  }
+
   /** Resolves once pi answers, which means it has loaded its settings and extensions. */
   async start(): Promise<void> {
     await this.refreshInfo()
   }
 
+  /** The whole current branch. `get_messages` would leave out what compaction dropped. */
   async loadHistory(): Promise<void> {
-    const { messages } = await this.request<{ messages: AgentMessage[] }>({ type: 'get_messages' })
-    this.emit(historyEvents(messages))
+    const { entries, leafId } = await this.request<{ entries: SessionEntry[]; leafId: string | null }>({
+      type: 'get_entries',
+    })
+    this.emit(historyEvents(branchOf(entries, leafId)))
   }
 
   async send(text: string, images: ImageAttachment[], mode: SendMode): Promise<void> {
@@ -77,7 +92,14 @@ export class PiSession {
       images: images.length > 0 ? images.map((image) => ({ type: 'image' as const, ...image })) : undefined,
       streamingBehavior: mode,
     })
-    if (disposition === 'handled') await this.refreshInfo()
+    if (disposition !== 'handled') return
+    const before = this.sessionFile
+    await this.refreshInfo()
+    // An extension command can move pi to another session: a new one, a fork, an older one.
+    if (!before || this.sessionFile === before) return
+    this.emit([{ type: 'clear', scope: 'conversation' }, { type: 'loading', loading: true }])
+    await this.loadHistory()
+    this.emit([{ type: 'loading', loading: false }])
   }
 
   async clearQueue(): Promise<string[]> {
@@ -95,14 +117,6 @@ export class PiSession {
     return dropped
   }
 
-  async newSession(): Promise<void> {
-    await this.stop()
-    const { cancelled } = await this.request<{ cancelled: boolean }>({ type: 'new_session' })
-    if (cancelled) return
-    this.emit([{ type: 'clear', scope: 'conversation' }])
-    await this.refreshInfo()
-  }
-
   answerDialog(id: string, answer: DialogAnswer): void {
     const dialog = this.dialogs.get(id)
     if (!dialog || !fits(dialog, answer)) return
@@ -114,6 +128,29 @@ export class PiSession {
   async commands(): Promise<SlashCommand[]> {
     const { commands } = await this.request<{ commands: SlashCommand[] }>({ type: 'get_commands' })
     return commands.map(({ name, description, source }) => ({ name, description: description ?? '', source }))
+  }
+
+  async models(): Promise<{ models: ModelOption[]; levels: string[] }> {
+    const { models } = await this.request<{ models: NonNullable<RpcSessionState['model']>[] }>({
+      type: 'get_available_models',
+    })
+    const { levels } = await this.request<{ levels: string[] }>({ type: 'get_available_thinking_levels' })
+    // Only these fields: pi's model records also carry endpoints and headers.
+    return {
+      models: models.map(({ provider, id, name, contextWindow }) => ({ provider, id, name: name ?? id, contextWindow })),
+      levels,
+    }
+  }
+
+  /** For this session only: pi records it in the session file and leaves its settings alone. */
+  async setModel(provider: string, modelId: string): Promise<void> {
+    await this.request({ type: 'set_model', provider, modelId })
+    await this.refreshInfo()
+  }
+
+  async setThinkingLevel(level: string): Promise<void> {
+    await this.request({ type: 'set_thinking_level', level: level as Level })
+    await this.refreshInfo()
   }
 
   async refreshInfo(): Promise<void> {

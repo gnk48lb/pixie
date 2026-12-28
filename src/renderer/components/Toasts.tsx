@@ -6,8 +6,8 @@ import { CloseIcon } from './icons.tsx'
 const LIFETIME = { info: 5_000, warning: 9_000, error: 15_000 }
 const BORDER = { info: 'border-line-strong', warning: 'border-[#54472a]', error: 'border-[#5a2c2e]' }
 
-function Notice({ toast }: { toast: Toast }) {
-  const close = () => dispatch([{ type: 'toast-gone', id: toast.id }])
+function Notice({ session, toast }: { session: string | null; toast: Toast }) {
+  const close = () => dispatch(session, [{ type: 'toast-gone', id: toast.id }])
   useEffect(() => {
     const timer = setTimeout(close, LIFETIME[toast.level])
     return () => clearTimeout(timer)
@@ -26,11 +26,15 @@ function Notice({ toast }: { toast: Toast }) {
   )
 }
 
-export function Toasts({ toasts }: { toasts: Toast[] }) {
+/** The notices of the session on screen and of pixie itself. */
+export function Toasts({ session, toasts, shell }: { session: string | null; toasts: Toast[]; shell: Toast[] }) {
   return (
     <div className="pointer-events-none fixed top-12 right-3 z-20 flex w-[min(360px,calc(100vw-24px))] flex-col gap-2">
+      {shell.map((toast) => (
+        <Notice key={`shell:${toast.id}`} session={null} toast={toast} />
+      ))}
       {toasts.map((toast) => (
-        <Notice key={toast.id} toast={toast} />
+        <Notice key={`${session}:${toast.id}`} session={session} toast={toast} />
       ))}
     </div>
   )

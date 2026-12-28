@@ -24,6 +24,23 @@ export interface ModelInfo {
   imageInput: boolean
 }
 
+/** A model that can be switched to. */
+export interface ModelOption {
+  provider: string
+  id: string
+  name: string
+  contextWindow: number
+}
+
+/** A session pi has saved. */
+export interface SavedSession {
+  file: string
+  dir: string
+  title: string
+  /** Time of the last message, in milliseconds. */
+  modified: number
+}
+
 export interface SessionInfo {
   model: ModelInfo | null
   thinkingLevel: string | null
@@ -67,8 +84,12 @@ export interface ToolResult {
 export type NoticeLevel = 'info' | 'warning' | 'error'
 
 export type SessionEvent =
-  /** `all` when the process is replaced; `conversation` for a new session in the same process. */
+  /** `all` when the session is replayed from the start; `conversation` when pi moved to another one. */
   | { type: 'clear'; scope: 'all' | 'conversation' }
+  /** pi was started again for a session that was asleep. The conversation stays. */
+  | { type: 'wake' }
+  /** Saved history is being read. */
+  | { type: 'loading'; loading: boolean }
   | { type: 'project'; dir: string }
   | { type: 'run-start' }
   | { type: 'run-end'; aborted: boolean }
@@ -101,7 +122,13 @@ export interface StartupInfo {
   piVersion: string
 }
 
-export type OpenResult = { ok: true; dir: string } | { ok: false; error: string | null }
+/** Events of one open session. */
+export interface SessionBatch {
+  session: string
+  events: SessionEvent[]
+}
+
+export type OpenResult = { ok: true; session: string; dir: string } | { ok: false; error: string | null }
 
 export type SendMode = 'steer' | 'followUp'
 
@@ -109,16 +136,25 @@ export type SendMode = 'steer' | 'followUp'
 export interface PixieApi {
   startup(): Promise<StartupInfo>
   pickFolder(): Promise<string | null>
+  /** Starts a new session in the folder. */
   openProject(dir: string): Promise<OpenResult>
+  listSessions(): Promise<SavedSession[]>
+  /** Opens a session from the last list. One that is already open is returned as it is. */
+  openSaved(file: string): Promise<OpenResult>
+  /** Says which session is on screen; the others may be put to sleep. */
+  activate(session: string | null): Promise<void>
   /** Sends a message; while a run is active it is queued as `mode`. */
-  send(text: string, images: ImageAttachment[], mode: SendMode): Promise<void>
+  send(session: string, text: string, images: ImageAttachment[], mode: SendMode): Promise<void>
   /** Aborts the run and returns the queued messages that were dropped, so the composer can get them back. */
-  stop(): Promise<string[]>
-  clearQueue(): Promise<string[]>
-  newSession(): Promise<void>
-  restart(): Promise<void>
-  answerDialog(id: string, answer: DialogAnswer): Promise<void>
-  commands(): Promise<SlashCommand[]>
+  stop(session: string): Promise<string[]>
+  clearQueue(session: string): Promise<string[]>
+  restart(session: string): Promise<void>
+  answerDialog(session: string, id: string, answer: DialogAnswer): Promise<void>
+  commands(session: string): Promise<SlashCommand[]>
+  /** The models that can be used, and the thinking levels of the current one. */
+  models(session: string): Promise<{ models: ModelOption[]; levels: string[] }>
+  setModel(session: string, provider: string, modelId: string): Promise<void>
+  setThinkingLevel(session: string, level: string): Promise<void>
   openExternal(url: string): Promise<void>
-  onEvents(listener: (events: SessionEvent[]) => void): () => void
+  onEvents(listener: (batches: SessionBatch[]) => void): () => void
 }

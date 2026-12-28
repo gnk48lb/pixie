@@ -1,4 +1,4 @@
-/** Answers the renderer's requests and owns the one open session. */
+/** Answers the renderer's requests. The sessions themselves are the hub's. */
 import { existsSync, statSync } from 'node:fs'
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent, shell } from 'electron'
 import type {
@@ -6,20 +6,24 @@ import type {
   ImageAttachment,
   OpenResult,
   PixieApi,
+  SavedSession,
   SendMode,
+  SessionBatch,
   SessionEvent,
   StartupInfo,
 } from '../shared/protocol.ts'
-import { checkNode, launch, piVersion } from './launch.ts'
+import { SessionHub } from './hub.ts'
+import { checkNode, launch, piVersion, sessionLister } from './launch.ts'
 import { piEnv } from './pi/env.ts'
-import { PiSession } from './pi/session.ts'
 import { needsTrustQuestion, pathKey } from './pi/trust.ts'
+import { listSavedSessions } from './sessions.ts'
 import type { Store } from './store.ts'
 
 const MAX_TEXT = 2_000_000
 const MAX_IMAGES = 20
 const MAX_IMAGE_DATA = 28_000_000
 const IMAGE_TYPE = /^image\/(png|jpeg|gif|webp)$/
+const THINKING_LEVELS = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
 type Handlers = {
   [Name in Exclude<keyof PixieApi, 'onEvents'>]: (
@@ -28,12 +32,16 @@ type Handlers = {
 }
 
 export class Controller {
-  private session: PiSession | null = null
-  private dir: string | null = null
-  private trustArgs: string[] = []
+  private hub = new SessionHub({ launch, env: piEnv, emit: (session, events) => this.emit(session, events) })
   /** Folders the user picked or opened before; the renderer cannot start pi anywhere else. */
   private allowed = new Set<string>()
-  private queue: SessionEvent[] = []
+  /** The sessions last listed, by file. Only these can be opened. */
+  private listed = new Map<string, SavedSession>()
+  /** Saved sessions on their way to being opened, by file. */
+  private opening = new Map<string, Promise<OpenResult>>()
+  /** Answers to the trust question given while pixie is running, by folder. */
+  private answered = new Map<string, string[]>()
+  private queue: SessionBatch[] = []
   private flushing: NodeJS.Timeout | null = null
   private asking = false
 
@@ -47,13 +55,24 @@ export class Controller {
       startup: () => this.startup(),
       pickFolder: () => this.pickFolder(),
       openProject: (dir) => this.openProject(dir),
-      send: (text, images, mode) => this.send(text, images, mode),
-      stop: async () => (await this.session?.stop()) ?? [],
-      clearQueue: async () => (await this.session?.clearQueue()) ?? [],
-      newSession: () => this.newSession(),
-      restart: () => this.restart(),
-      answerDialog: async (id, answer: DialogAnswer) => this.session?.answerDialog(id, answer),
-      commands: async () => (await this.session?.commands()) ?? [],
+      listSessions: () => this.listSessions(),
+      openSaved: (file) => this.openSaved(file),
+      activate: async (session) => this.hub.activate(typeof session === 'string' ? session : null),
+      send: (session, text, images, mode) => this.send(session, text, images, mode),
+      stop: (session) => this.hub.stop(session),
+      clearQueue: (session) => this.hub.clearQueue(session),
+      restart: (session) => this.hub.restart(session),
+      answerDialog: async (session, id, answer: DialogAnswer) => this.hub.answerDialog(session, id, answer),
+      commands: (session) => this.hub.commands(session),
+      models: (session) => this.hub.models(session),
+      setModel: async (session, provider, modelId) => {
+        if (typeof provider !== 'string' || typeof modelId !== 'string') throw new Error('Unknown model')
+        await this.hub.setModel(session, provider, modelId)
+      },
+      setThinkingLevel: async (session, level) => {
+        if (!THINKING_LEVELS.has(level)) throw new Error('Unknown thinking level')
+        await this.hub.setThinkingLevel(session, level)
+      },
       openExternal: (url) => this.openExternal(url),
     }
     for (const [name, handler] of Object.entries(handlers)) {
@@ -65,21 +84,25 @@ export class Controller {
   }
 
   get busy(): boolean {
-    return this.session?.busy ?? false
+    return this.hub.busy > 0
   }
 
-  /** Asks before cutting a run short. False means it should go on. */
-  async mayInterrupt(question: string, goAhead: string): Promise<boolean> {
-    if (!this.busy) return true
+  /** Asks before closing the window cuts runs short. False means pixie should stay. */
+  async mayClose(): Promise<boolean> {
+    const busy = this.hub.busy
+    if (busy === 0) return true
     if (this.asking) return false
     this.asking = true
     try {
       const { response } = await dialog.showMessageBox(this.window, {
         type: 'warning',
         title: 'pixie',
-        message: question,
-        detail: 'pi is still working. Going ahead stops the current run.',
-        buttons: [goAhead, 'Keep working'],
+        message: 'Close pixie?',
+        detail:
+          busy === 1
+            ? 'pi is still working. Closing stops it.'
+            : `pi is still working in ${busy} sessions. Closing stops them.`,
+        buttons: ['Stop and close', 'Keep working'],
         defaultId: 1,
         cancelId: 1,
         noLink: true,
@@ -90,14 +113,12 @@ export class Controller {
     }
   }
 
-  async close(): Promise<void> {
-    const session = this.session
-    this.session = null
-    await session?.close()
+  close(): Promise<void> {
+    return this.hub.closeAll()
   }
 
   private async startup(): Promise<StartupInfo> {
-    // A reloaded window starts from nothing, so the old session goes.
+    // A reloaded window starts from nothing, so the old sessions go.
     await this.close()
     const recents = this.store.recents
     for (const dir of recents) this.allowed.add(pathKey(dir))
@@ -117,62 +138,49 @@ export class Controller {
 
   private async openProject(dir: string): Promise<OpenResult> {
     if (typeof dir !== 'string' || !this.allowed.has(pathKey(dir))) throw new Error('Unknown folder')
+    return this.open(dir)
+  }
+
+  private async listSessions(): Promise<SavedSession[]> {
+    const sessions = await listSavedSessions({ node: launch().node, ...sessionLister(), env: piEnv() })
+    this.listed = new Map(sessions.map((session) => [session.file, session]))
+    return sessions
+  }
+
+  private async openSaved(file: string): Promise<OpenResult> {
+    const session = typeof file === 'string' ? this.listed.get(file) : undefined
+    if (!session) throw new Error('Unknown session')
+    // pi does not lock session files: two processes writing one would split its history.
+    const already = this.hub.find(session.file)
+    if (already) return { ok: true, ...already }
+    // A second click while the first is still opening must not start a second process.
+    let pending = this.opening.get(session.file)
+    if (!pending) {
+      pending = this.open(session.dir, session.file).finally(() => this.opening.delete(session.file))
+      this.opening.set(session.file, pending)
+    }
+    return pending
+  }
+
+  private async open(dir: string, resume?: string): Promise<OpenResult> {
     if (!existsSync(dir) || !statSync(dir).isDirectory()) return { ok: false, error: `Folder not found: ${dir}` }
-    const trustArgs = await this.askTrust(dir)
-    if (!trustArgs) return { ok: false, error: null }
-    // Asked last: a run may well finish while the person is still picking a folder.
-    if (!(await this.mayInterrupt('Switch folders?', 'Stop and switch'))) return { ok: false, error: null }
-    return this.start(dir, trustArgs)
-  }
-
-  private async newSession(): Promise<void> {
-    if (await this.mayInterrupt('Start a new session?', 'Stop and start new')) await this.session?.newSession()
-  }
-
-  private async restart(): Promise<void> {
-    if (!this.dir) return
-    const file = this.session?.sessionFile
-    // pi names the file before writing it; a session that never got an answer has nothing to resume.
-    await this.start(this.dir, this.trustArgs, file && existsSync(file) ? file : undefined)
-  }
-
-  private async start(dir: string, trustArgs: string[], resume?: string): Promise<OpenResult> {
-    const runtime = launch()
     try {
-      await checkNode(runtime.node)
+      await checkNode(launch().node)
     } catch (error) {
       return { ok: false, error: (error as Error).message }
     }
-    await this.close()
-    this.dir = dir
-    this.trustArgs = trustArgs
-    this.emit([
-      { type: 'clear', scope: 'all' },
-      { type: 'project', dir },
-    ])
-    const session: PiSession = new PiSession({
-      launch: runtime,
-      cwd: dir,
-      args: resume ? [...trustArgs, '--session', resume] : trustArgs,
-      env: piEnv(),
-      emit: (events) => {
-        if (this.session === session) this.emit(events)
-      },
-    })
-    this.session = session
+    const trustArgs = await this.askTrust(dir)
+    if (!trustArgs) return { ok: false, error: null }
+    this.allowed.add(pathKey(dir))
     this.store.addRecent(dir)
-    try {
-      await session.start()
-      if (resume) await session.loadHistory()
-    } catch {
-      // pi exited; the exit event carries its error output and the UI offers a restart.
-    }
-    return { ok: true, dir }
+    return { ok: true, session: this.hub.open(dir, trustArgs, resume), dir }
   }
 
   /** The flags to start pi with, or null when the user backs out. */
   private async askTrust(dir: string): Promise<string[] | null> {
     if (!needsTrustQuestion(dir)) return []
+    const earlier = this.answered.get(pathKey(dir))
+    if (earlier) return earlier
     let trusted = this.store.trustFor(dir)
     if (trusted === null) {
       const answer = await dialog.showMessageBox(this.window, {
@@ -193,10 +201,12 @@ export class Controller {
       trusted = answer.response === 0
       if (answer.checkboxChecked) this.store.setTrust(dir, trusted)
     }
-    return [trusted ? '--approve' : '--no-approve']
+    const args = [trusted ? '--approve' : '--no-approve']
+    this.answered.set(pathKey(dir), args)
+    return args
   }
 
-  private async send(text: string, images: ImageAttachment[], mode: SendMode): Promise<void> {
+  private async send(session: string, text: string, images: ImageAttachment[], mode: SendMode): Promise<void> {
     const valid =
       typeof text === 'string' &&
       text.length <= MAX_TEXT &&
@@ -205,8 +215,8 @@ export class Controller {
       images.length <= MAX_IMAGES &&
       images.every((image) => IMAGE_TYPE.test(image.mimeType) && image.data.length <= MAX_IMAGE_DATA)
     if (!valid) throw new Error('This message cannot be sent')
-    if (!this.session) throw new Error('No session is open')
-    await this.session.send(
+    await this.hub.send(
+      session,
       text,
       images.map(({ data, mimeType }) => ({ data, mimeType })),
       mode,
@@ -218,13 +228,15 @@ export class Controller {
     if (parsed?.protocol === 'http:' || parsed?.protocol === 'https:') await shell.openExternal(parsed.href)
   }
 
-  private emit(events: SessionEvent[]): void {
-    this.queue.push(...events)
+  private emit(session: string, events: SessionEvent[]): void {
+    const last = this.queue.at(-1)
+    if (last?.session === session) last.events.push(...events)
+    else this.queue.push({ session, events: [...events] })
     // Streaming sends many small records; one message per frame keeps the UI smooth.
     this.flushing ??= setTimeout(() => {
       this.flushing = null
-      const batch = this.queue.splice(0)
-      if (!this.window.isDestroyed()) this.window.webContents.send('pixie:events', batch)
+      const batches = this.queue.splice(0)
+      if (!this.window.isDestroyed()) this.window.webContents.send('pixie:events', batches)
     }, 16)
   }
 }

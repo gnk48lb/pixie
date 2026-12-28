@@ -24,6 +24,8 @@ export interface MockModel {
   queue(...turns: Turn[]): void
   /** The messages of every request so far. */
   requests: ChatMessage[][]
+  /** Which model each of those asked for. */
+  models: string[]
   close(): Promise<void>
 }
 
@@ -39,6 +41,7 @@ function pieces(text: string): string[] {
 export async function startMockModel(): Promise<MockModel> {
   const turns: Turn[] = []
   const requests: ChatMessage[][] = []
+  const models: string[] = []
   let calls = 0
 
   async function play(turn: Turn, model: string, response: ServerResponse): Promise<void> {
@@ -77,6 +80,7 @@ export async function startMockModel(): Promise<MockModel> {
       }
       const { model, messages } = JSON.parse(body) as { model: string; messages: ChatMessage[] }
       requests.push(messages)
+      models.push(model)
       void play(turns.shift() ?? { text: 'Done.' }, model, response)
     })
   })
@@ -85,6 +89,7 @@ export async function startMockModel(): Promise<MockModel> {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
     queue: (...more) => void turns.push(...more),
     requests,
+    models,
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections()

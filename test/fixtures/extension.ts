@@ -34,6 +34,18 @@ export default function (pi: ExtensionAPI) {
     },
   })
 
+  pi.registerCommand('fresh', {
+    description: 'Move to a new session',
+    handler: async (_args, ctx) => {
+      await ctx.newSession()
+    },
+  })
+  pi.registerCommand('squash', {
+    description: 'Compact the session now',
+    handler: async (_args, ctx) => {
+      ctx.compact()
+    },
+  })
   pi.registerCommand('crash', {
     description: 'Stop pi the hard way',
     handler: async () => {

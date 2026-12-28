@@ -4,7 +4,7 @@
  */
 import { type ReactNode, useState } from 'react'
 import type { Dialog, DialogAnswer } from '../../shared/protocol.ts'
-import { reportError } from '../store.ts'
+import { reportError, useSession } from '../store.ts'
 import { CloseIcon, ShieldIcon } from './icons.tsx'
 
 const REFUSAL = /^(deny|no|cancel|block|reject|abort|stop|don['’]t)\b/i
@@ -24,7 +24,8 @@ const field =
 
 export function DialogCard({ dialog, count }: { dialog: Dialog; count: number }) {
   const [value, setValue] = useState(dialog.method === 'editor' ? (dialog.prefill ?? '') : '')
-  const answer = (reply: DialogAnswer) => void window.pixie.answerDialog(dialog.id, reply).catch(reportError)
+  const session = useSession()
+  const answer = (reply: DialogAnswer) => void window.pixie.answerDialog(session, dialog.id, reply).catch(reportError)
   const cancel = () => answer({ cancelled: true })
 
   // Extensions often put the thing being asked about under a one-line question.

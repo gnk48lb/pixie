@@ -5,7 +5,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { changes, createSandbox, type Sandbox, snapshot } from './sandbox.ts'
+import { listSavedSessions } from '../../src/main/sessions.ts'
+import { changes, createSandbox, repo, type Sandbox, snapshot } from './sandbox.ts'
 
 let box: Sandbox
 beforeEach(async () => {
@@ -37,7 +38,10 @@ async function useEverything(): Promise<void> {
   await run.session.stop()
   await run.settled()
 
-  await run.session.newSession()
+  await run.session.models()
+  await run.session.setModel('mock', 'mock-mini')
+  await run.session.setThinkingLevel('low')
+  await run.session.send('/fresh', [], 'steer')
   await run.session.send('Fresh start', [], 'steer')
   await run.settled()
   const file = run.session.sessionFile!
@@ -46,6 +50,14 @@ async function useEverything(): Promise<void> {
   const resumed = await box.open(['--session', file])
   await resumed.session.loadHistory()
   await resumed.session.close()
+
+  const listed = await listSavedSessions({
+    node: process.execPath,
+    helper: join(repo, 'src', 'helpers', 'list-sessions.mjs'),
+    pi: join(repo, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'index.js'),
+    env: box.env,
+  })
+  expect(listed.length).toBeGreaterThan(0)
 }
 
 const outsideSessions = (paths: string[]) => paths.filter((path) => !path.startsWith('sessions/'))

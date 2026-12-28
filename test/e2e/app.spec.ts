@@ -4,11 +4,11 @@
  *
  * Set PIXIE_E2E_APP to the path of a packaged pixie executable to run the same tests against it.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron, type ElectronApplication, expect, type Page, test } from '@playwright/test'
-import { createSandbox, type Sandbox } from '../integration/sandbox.ts'
+import { createSandbox, type Sandbox, SETTINGS } from '../integration/sandbox.ts'
 
 // No trailing separator: on Windows, Playwright quotes arguments without escaping a final backslash,
 // which then swallows the rest of the command line and Electron never starts.
@@ -40,6 +40,12 @@ test.beforeEach(async () => {
   mkdirSync(join(box.project, 'src'), { recursive: true })
   writeFileSync(join(box.project, 'src', 'export.py'), exporter)
 
+  problems = []
+  await launch()
+})
+
+/** Starts pixie. Its data folder stays the same within a test, as it does for someone who reopens it. */
+async function launch(): Promise<void> {
   const packaged = process.env.PIXIE_E2E_APP
   const flags = [`--user-data-dir=${join(box.root, 'user-data')}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])]
   app = await _electron.launch({
@@ -55,13 +61,12 @@ test.beforeEach(async () => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
   }, box.project)
   page = await app.firstWindow()
-  problems = []
   page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
   page.on('pageerror', (error) => problems.push(error.message))
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1128, 752))
   // Screenshots need a shown window.
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isVisible())).toBe(true)
-})
+}
 
 test.afterEach(async () => {
   await app.close()
@@ -69,7 +74,14 @@ test.afterEach(async () => {
   expect(problems).toEqual([])
 })
 
+// A command that runs on until it is stopped. Not `sleep`: on Windows, pi cannot kill the one that
+// comes with Git Bash, and the left-over process holds the test's pipes until it is done.
+const busyFor = (seconds: number) => `node -e "setTimeout(() => {}, ${seconds * 1000})"`
 const message = () => page.getByRole('textbox', { name: 'Message' })
+// The session list and the title bar repeat first messages, so text is looked up where it is meant.
+const conversation = () => page.getByRole('main')
+const sessions = () => page.getByRole('navigation', { name: 'Sessions' })
+const newSessionButton = () => sessions().getByRole('button', { name: 'New session' }).first()
 const shot = (name: string) => page.screenshot({ path: join(shots, `${name}.png`) })
 
 async function openProject(): Promise<void> {
@@ -161,7 +173,7 @@ test('checklist, confirmation, steering and stop', async () => {
   await page.getByRole('button', { name: 'Allow once' }).click()
   await expect(page.getByText('已经推送。')).toBeVisible()
 
-  box.model.queue({ text: '好，先跑全部测试。', tools: [{ name: 'bash', args: { command: 'sleep 20', description: '跑全部测试' } }] })
+  box.model.queue({ text: '好，先跑全部测试。', tools: [{ name: 'bash', args: { command: busyFor(20), description: '跑全部测试' } }] })
   await say('再跑一遍全部测试。')
   await expect(page.getByRole('button', { name: /Running a command/ })).toBeVisible()
   await say('表头也改成中文')
@@ -219,15 +231,15 @@ test('offers to restart a pi that crashed, and picks the conversation back up', 
   await card.getByRole('button', { name: 'Restart' }).click()
 
   await expect(card).toHaveCount(0)
-  await expect(page.getByText('记住这句话。')).toBeVisible()
-  await expect(page.getByText('记住了。')).toBeVisible()
+  await expect(conversation().getByText('记住这句话。')).toBeVisible()
+  await expect(conversation().getByText('记住了。')).toBeVisible()
   await say('还在吗？')
   await expect(page.getByText('Done.')).toBeVisible()
   // The restarted pi sends the earlier exchange to the model again.
   expect(JSON.stringify(box.model.requests.at(-1))).toContain('记住这句话。')
 })
 
-test('asks before cutting a run short', async () => {
+test('keeps sessions running side by side, and asks before closing on one', async () => {
   await openProject()
   // Answers every later question with the same button and records what was asked.
   const answer = (response: number) =>
@@ -242,31 +254,98 @@ test('asks before cutting a run short', async () => {
   const asked = () => app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)
   const closeWindow = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close())
   const running = page.getByRole('button', { name: /Running a command/ })
-  const longRun = async () => {
-    box.model.queue({ tools: [{ name: 'bash', args: { command: 'sleep 20', description: '跑全部测试' } }] })
-    await say('跑一遍全部测试。')
-    await expect(running).toBeVisible()
-  }
 
   await answer(1) // Keep working
-  await longRun()
-  await page.getByRole('button', { name: 'New session' }).click()
-  await expect.poll(asked).toEqual(['Start a new session?'])
-  await page.getByRole('button', { name: 'Open folder' }).click()
-  await expect.poll(asked).toEqual(['Start a new session?', 'Switch folders?'])
-  await closeWindow()
-  await expect.poll(asked).toEqual(['Start a new session?', 'Switch folders?', 'Close pixie?'])
+  box.model.queue({ tools: [{ name: 'bash', args: { command: busyFor(40), description: '跑全部测试' } }] })
+  await say('跑一遍全部测试。')
   await expect(running).toBeVisible()
 
-  await answer(0) // Go ahead
-  await page.getByRole('button', { name: 'New session' }).click()
+  // A second session starts next to it without interrupting anything.
+  await newSessionButton().click()
   await expect(page.getByText('What should pi do in 笔记工具 notes?')).toBeVisible()
   await expect(running).toHaveCount(0)
+  box.model.queue({ text: '表头在第 3 行。' })
+  await say('表头是在哪里写的？')
+  await expect(conversation().getByText('表头在第 3 行。')).toBeVisible()
+  const first = sessions().getByRole('button', { name: /跑一遍全部测试/ })
+  await expect(first.getByRole('img', { name: 'Running' })).toBeVisible()
+  await shot('7-sidebar')
 
-  await longRun()
+  // What was typed stays with its session.
+  await message().fill('先放着')
+  await first.click()
+  await expect(running).toBeVisible()
+  await expect(message()).toHaveValue('')
+  await sessions().getByRole('button', { name: /表头是在哪里写的/ }).click()
+  await expect(message()).toHaveValue('先放着')
+
+  // The list filters, and can be put away.
+  await page.getByRole('searchbox', { name: 'Search sessions' }).fill('表头')
+  await expect(first).toHaveCount(0)
+  await page.getByRole('searchbox', { name: 'Search sessions' }).fill('')
+
+  // A question in a session that is not on screen shows, also with the list put away.
+  await say('/ask-confirm')
+  const question = page.getByRole('group', { name: 'Delete the build folder?' })
+  await expect(question).toBeVisible()
+  await first.click()
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click()
+  await expect(sessions()).toHaveCount(0)
+  await page.getByRole('button', { name: /another session is waiting/ }).click()
+  await sessions().getByRole('button', { name: /表头是在哪里写的/ }).click()
+  await page.getByRole('button', { name: 'No', exact: true }).click()
+  await expect(question).toHaveCount(0)
+
+  // A run that is not on screen still counts.
+  await closeWindow()
+  await expect.poll(asked).toEqual(['Close pixie?'])
+  await first.click()
+  await expect(running).toBeVisible()
+
+  await answer(0) // Stop and close
   const exited = app.waitForEvent('close')
   await closeWindow()
   await exited
+})
+
+test('lists saved sessions after a restart and reopens one with its history', async () => {
+  await openProject()
+  box.model.queue(
+    { tools: [{ name: 'read', args: { path: 'src/export.py' } }] },
+    { text: '用的是 `utf-8`，没有 BOM。' },
+  )
+  await say('导出用的什么编码？')
+  await expect(conversation().getByText('没有 BOM。')).toBeVisible()
+  // Quitting in the middle of a run would ask first.
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
+  await app.close()
+
+  await launch()
+  const group = sessions().getByRole('region', { name: '笔记工具 notes' })
+  // Twice in a row must still start one session: pi does not lock session files.
+  await group.getByRole('button', { name: /导出用的什么编码/ }).dblclick()
+  await expect(conversation().getByText('导出用的什么编码？')).toBeVisible({ timeout: 40_000 })
+  await expect(conversation().getByRole('button', { name: 'Read a file' })).toBeVisible()
+  await expect(conversation().getByText('没有 BOM。')).toBeVisible()
+  await expect(group.getByRole('button')).toHaveCount(1)
+
+  // Another model, chosen for this session only.
+  await page.getByRole('button', { name: /Mock Model · mock/ }).click()
+  const menu = page.getByRole('group', { name: 'Model and thinking' })
+  await expect(menu.getByRole('button', { name: /Mock Mini 64k/ })).toBeVisible()
+  await menu.getByRole('button', { name: 'high', exact: true }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Mock Model · mock ?High/ })).toBeVisible()
+  await page.getByRole('button', { name: /Mock Model · mock/ }).click()
+  await shot('8-models')
+  await menu.getByRole('button', { name: /Mock Mini/ }).click()
+  await expect(page.getByRole('button', { name: /Mock Mini · mock/ })).toBeVisible()
+  const earlier = box.model.requests.length
+  await say('那就改成带 BOM 的。')
+  await expect(conversation().getByText('Done.')).toBeVisible()
+  expect(box.model.requests.length).toBe(earlier + 1)
+  expect(box.model.models.at(-1)).toBe('mock-mini')
+  expect(readFileSync(join(box.agent, 'settings.json'), 'utf8')).toBe(SETTINGS)
 })
 
 test('asks before trusting a folder that brings its own pi files', async () => {

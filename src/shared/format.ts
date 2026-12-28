@@ -21,3 +21,18 @@ export function estimateTokens(text: string): number {
   for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > 0x2e7f) wide += 1
   return wide + (text.length - wide) / 4
 }
+
+export const folderName = (path: string): string => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
+
+/** How long ago, in one short word: `now`, `5m`, `2h`, `3d`, `2w`, `4mo`, `1y`. */
+export function formatAge(ms: number): string {
+  const minutes = Math.floor(ms / 60_000)
+  if (minutes < 1) return 'now'
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d`
+  if (days < 30) return `${Math.floor(days / 7)}w`
+  return days < 365 ? `${Math.floor(days / 30)}mo` : `${Math.floor(days / 365)}y`
+}

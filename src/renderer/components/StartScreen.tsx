@@ -1,6 +1,6 @@
+import { folderName } from '../../shared/format.ts'
 import type { StartupInfo } from '../../shared/protocol.ts'
 import { Mark } from './icons.tsx'
-import { folderName } from './TitleBar.tsx'
 
 interface Props {
   startup: StartupInfo | null

@@ -16,6 +16,9 @@ extraResources:
     to: node
   - from: LICENSE
     to: LICENSE.pixie.txt
+  # Run by the bundled Node, like pi, so it lies outside app.asar.
+  - from: src/helpers/list-sessions.mjs
+    to: list-sessions.mjs
 # pi's native modules are built for Node, not for Electron: leave them as npm installed them.
 npmRebuild: false
 publish: null

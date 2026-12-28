@@ -1,9 +1,9 @@
 /** Everything below the conversation: extension widgets, the queue, the message box and the status row. */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { parseChecklist } from '../../shared/checklist.ts'
 import type { View } from '../../shared/view.ts'
 import type { Images } from '../images.ts'
-import { reportError } from '../store.ts'
+import { reportError, useKept, useSession } from '../store.ts'
 import { Composer } from './Composer.tsx'
 import { StatusRow } from './StatusRow.tsx'
 
@@ -43,20 +43,27 @@ function Queue({ view, onClear }: { view: View; onClear: () => void }) {
 }
 
 export function Footer({ view, images }: { view: View; images: Images }) {
-  const [text, setText] = useState('')
+  const session = useSession()
+  const [text, setText] = useKept(`${session}:text`, '')
 
   // An extension can put text into the box, for example to hand over to a new session.
   const draft = view.draft
+  const [applied, setApplied] = useKept(`${session}:draft`, 0)
   useEffect(() => {
-    if (draft) setText(draft.text)
-  }, [draft])
+    if (!draft || draft.seq <= applied) return
+    setText(draft.text)
+    setApplied(draft.seq)
+  }, [draft, applied, setText, setApplied])
 
   /** Messages that never reached the agent come back to the box, ahead of what is being typed. */
-  const restore = useCallback((dropped: string[]) => {
-    if (dropped.length > 0) setText((current) => [...dropped, current].filter(Boolean).join('\n\n'))
-  }, [])
-  const stop = () => void window.pixie.stop().then(restore, reportError)
-  const clearQueue = () => void window.pixie.clearQueue().then(restore, reportError)
+  const restore = useCallback(
+    (dropped: string[]) => {
+      if (dropped.length > 0) setText((current) => [...dropped, current].filter(Boolean).join('\n\n'))
+    },
+    [setText],
+  )
+  const stop = () => void window.pixie.stop(session).then(restore, reportError)
+  const clearQueue = () => void window.pixie.clearQueue(session).then(restore, reportError)
 
   return (
     <footer className="shrink-0 px-[14px]">
@@ -68,7 +75,7 @@ export function Footer({ view, images }: { view: View; images: Images }) {
             <span className="min-w-0 flex-1">
               No model is set up yet. Run <code className="font-mono text-accent">pi auth login</code> in a terminal, then restart.
             </span>
-            <button onClick={() => void window.pixie.restart().catch(reportError)} className="shrink-0 rounded-[7px] border border-[#45443f] px-2.5 py-0.5 hover:bg-hover">
+            <button onClick={() => void window.pixie.restart(session).catch(reportError)} className="shrink-0 rounded-[7px] border border-[#45443f] px-2.5 py-0.5 hover:bg-hover">
               Restart
             </button>
           </div>
