@@ -33,6 +33,7 @@ const api: PixieApi = {
   openTerminal: call('openTerminal'),
   writeTerminal: call('writeTerminal'),
   resizeTerminal: call('resizeTerminal'),
+  changes: call('changes'),
   openExternal: call('openExternal'),
   onEvents: listen<SessionBatch[]>('pixie:events'),
   onTerminal: listen<TerminalEvent>('pixie:terminal'),

@@ -13,6 +13,7 @@ import type {
   StartupInfo,
   TerminalEvent,
 } from '../shared/protocol.ts'
+import { readChanges } from './git.ts'
 import { SessionHub } from './hub.ts'
 import { checkNode, launch, piVersion, sessionLister, shimDir } from './launch.ts'
 import { piEnv } from './pi/env.ts'
@@ -93,6 +94,7 @@ export class Controller {
         if (typeof data === 'string' && data.length <= MAX_TEXT) this.terminals.write(id, data)
       },
       resizeTerminal: async (id, cols, rows) => this.terminals.resize(id, size(cols), size(rows)),
+      changes: async (session) => readChanges(this.hub.dirOf(session), piEnv()),
       openExternal: (url) => this.openExternal(url),
     }
     for (const [name, handler] of Object.entries(handlers)) {

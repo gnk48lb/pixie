@@ -3,6 +3,8 @@
  * records lives in src/main/pi, so the backend can be replaced without touching the UI.
  */
 
+import type { DiffLine } from './tools.ts'
+
 export interface ImageAttachment {
   data: string
   mimeType: string
@@ -40,6 +42,32 @@ export interface SavedSession {
   /** Time of the last message, in milliseconds. */
   modified: number
 }
+
+/** A file that differs from the last commit. */
+export interface ChangedFile {
+  /** Relative to the project folder, with forward slashes. */
+  path: string
+  /** Where a renamed file was. */
+  oldPath?: string
+  status: 'added' | 'modified' | 'deleted' | 'renamed' | 'untracked'
+  additions: number
+  deletions: number
+  /** Why there is no content to show. */
+  omitted?: 'binary' | 'large' | 'folder'
+  hunks: DiffHunk[]
+}
+
+export interface DiffHunk {
+  /** What git prints next to the line numbers, usually the surrounding function. */
+  context: string
+  lines: DiffLine[]
+}
+
+export type Changes =
+  /** `truncated` when there are more files than are listed. */
+  | { ok: true; files: ChangedFile[]; truncated: boolean }
+  | { ok: false; reason: 'no-git' | 'not-a-repo' }
+  | { ok: false; reason: 'error'; message: string }
 
 export interface SessionInfo {
   model: ModelInfo | null
@@ -174,6 +202,8 @@ export interface PixieApi {
   writeTerminal(id: string, data: string): Promise<void>
   resizeTerminal(id: string, cols: number, rows: number): Promise<void>
   onTerminal(listener: (event: TerminalEvent) => void): () => void
+  /** What changed in the session's folder since the last commit, read with git. */
+  changes(session: string): Promise<Changes>
   openExternal(url: string): Promise<void>
   onEvents(listener: (batches: SessionBatch[]) => void): () => void
 }
