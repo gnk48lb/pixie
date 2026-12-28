@@ -1,38 +1,57 @@
 import type { ReactNode } from 'react'
+import { folderName } from '../../shared/format.ts'
+import { firstMessage } from '../../shared/sidebar.ts'
 import type { View } from '../../shared/view.ts'
-import { reportError } from '../store.ts'
-import { FolderIcon, Mark, NewSessionIcon } from './icons.tsx'
+import { newSession, openFolder } from '../store.ts'
+import { FolderIcon, Mark, NewSessionIcon, SidebarIcon } from './icons.tsx'
 
-export const folderName = (path: string): string => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
+/** The width of the session list, which the bar's left end lines up with. */
+export const SIDEBAR_WIDTH = 268
 
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+function IconButton({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button aria-label={label} title={label} onClick={onClick} className="flex size-8 items-center justify-center rounded-lg hover:bg-hover hover:text-fg">
+    <button
+      aria-label={label}
+      aria-pressed={pressed}
+      title={label}
+      onClick={onClick}
+      className={`flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-hover hover:text-fg ${pressed ? 'bg-[#262625]' : ''}`}
+    >
       {children}
     </button>
   )
 }
 
-export function TitleBar({ view, onOpenFolder }: { view: View; onOpenFolder: () => void }) {
+export function TitleBar({ view, sidebar, onToggleSidebar }: { view: View; sidebar: boolean; onToggleSidebar: () => void }) {
   return (
     <header
-      className="titlebar flex h-[42px] shrink-0 items-center gap-3 pl-[15px] text-[#b4b2ad]"
-      // Keeps clear of the window buttons the system draws over this bar.
-      style={{ paddingRight: 'calc(100vw - env(titlebar-area-width, 100vw) + 6px)' }}
+      className="titlebar flex h-[42px] shrink-0 items-center pl-[15px] text-[#b4b2ad]"
+      style={{
+        // Keeps clear of the window buttons the system draws over this bar.
+        paddingRight: 'calc(100vw - env(titlebar-area-width, 100vw) + 6px)',
+        background: sidebar ? `linear-gradient(90deg, #111110 ${SIDEBAR_WIDTH}px, transparent ${SIDEBAR_WIDTH}px)` : undefined,
+      }}
     >
-      <Mark />
+      <div className="flex shrink-0 items-center gap-[5px]" style={{ width: sidebar ? SIDEBAR_WIDTH - 15 : undefined }}>
+        <IconButton label="Toggle sidebar" pressed={sidebar} onClick={onToggleSidebar}>
+          <SidebarIcon />
+        </IconButton>
+        <span className="pl-1">
+          <Mark />
+        </span>
+      </div>
       {view.projectDir && (
-        <span className="min-w-0 truncate pl-2 text-fg" title={view.projectDir}>
-          {view.info?.sessionName ?? folderName(view.projectDir)}
+        <span className="min-w-0 truncate pl-[18px] text-fg" title={view.projectDir}>
+          {view.info?.sessionName ?? firstMessage(view) ?? folderName(view.projectDir)}
         </span>
       )}
-      <div className="ml-auto flex items-center gap-[3px]">
-        {view.projectDir && (
-          <IconButton label="New session" onClick={() => void window.pixie.newSession().catch(reportError)}>
+      <div className="ml-auto flex shrink-0 items-center gap-[3px] pl-3">
+        {!sidebar && view.projectDir && (
+          <IconButton label="New session" onClick={newSession}>
             <NewSessionIcon />
           </IconButton>
         )}
-        <IconButton label="Open folder" onClick={onOpenFolder}>
+        <IconButton label="Open folder" onClick={() => void openFolder()}>
           <FolderIcon />
         </IconButton>
       </div>

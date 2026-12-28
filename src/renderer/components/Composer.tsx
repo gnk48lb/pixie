@@ -2,7 +2,7 @@
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SendMode, SlashCommand } from '../../shared/protocol.ts'
 import { ACCEPT, dataUrl, type Images } from '../images.ts'
-import { reportError } from '../store.ts'
+import { reportError, useSession } from '../store.ts'
 import { CloseIcon, PlusIcon, SendIcon, StopIcon } from './icons.tsx'
 
 interface Props {
@@ -16,7 +16,7 @@ interface Props {
 }
 
 /** Commands matching a `/name` being typed, names that start with it first. */
-function useCommandMenu(text: string) {
+function useCommandMenu(text: string, session: string) {
   const query = /^\/(\S*)$/.exec(text)?.[1]?.toLowerCase()
   const typing = query !== undefined
   const [commands, setCommands] = useState<SlashCommand[]>([])
@@ -29,8 +29,8 @@ function useCommandMenu(text: string) {
       return
     }
     // Asked for each time: extensions and prompts can change while pi runs.
-    window.pixie.commands().then(setCommands, () => {})
-  }, [typing])
+    window.pixie.commands(session).then(setCommands, () => {})
+  }, [typing, session])
   useEffect(() => setSelected(0), [query])
 
   const matches =
@@ -54,7 +54,8 @@ export function Composer({ text, setText, images, running, disabled, imageInput,
   const area = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  const menu = useCommandMenu(text)
+  const session = useSession()
+  const menu = useCommandMenu(text, session)
   const hasContent = text.trim() !== '' || images.list.length > 0
 
   useLayoutEffect(() => {
@@ -73,7 +74,7 @@ export function Composer({ text, setText, images, running, disabled, imageInput,
     const sent = images.take()
     setText('')
     try {
-      await window.pixie.send(message, sent.map(({ data, mimeType }) => ({ data, mimeType })), mode)
+      await window.pixie.send(session, message, sent.map(({ data, mimeType }) => ({ data, mimeType })), mode)
     } catch (error) {
       reportError(error)
       setText((current) => current || message)

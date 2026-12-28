@@ -1,5 +1,6 @@
 import { formatCount } from '../../shared/format.ts'
 import type { View } from '../../shared/view.ts'
+import { ModelMenu } from './ModelMenu.tsx'
 
 function ContextRing({ tokens, window: size, percent }: { tokens: number | null; window: number; percent: number | null }) {
   const label =
@@ -27,8 +28,6 @@ function ContextRing({ tokens, window: size, percent }: { tokens: number | null;
   )
 }
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
-
 export function StatusRow({ view }: { view: View }) {
   const { info, statuses } = view
   const used = info?.tokens && info.tokens.input + info.tokens.output > 0 ? info.tokens : null
@@ -45,15 +44,8 @@ export function StatusRow({ view }: { view: View }) {
           {[cost, `${formatCount(used.input)} in`, `${formatCount(used.output)} out`].filter(Boolean).join(' · ')}
         </span>
       )}
-      <span className="ml-auto flex min-w-0 shrink-0 gap-[9px]">
-        {info?.model && (
-          <>
-            <span className="max-w-80 truncate" title={`${info.model.provider}/${info.model.id}`}>
-              {info.model.name} · {info.model.provider}
-            </span>
-            {info.thinkingLevel && <span className="text-faint">{capitalize(info.thinkingLevel)}</span>}
-          </>
-        )}
+      <span className="ml-auto flex min-w-0 shrink-0">
+        {info && !view.exit && <ModelMenu info={info} />}
         {!info && !view.exit && <span className="text-faint">Starting pi…</span>}
       </span>
       {info?.context && <ContextRing {...info.context} />}

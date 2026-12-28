@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { parseChecklist } from '../../shared/checklist.ts'
 import { buildSegments, type Segment } from '../../shared/segments.ts'
+import { folderName } from '../../shared/format.ts'
 import type { View } from '../../shared/view.ts'
-import { reportError } from '../store.ts'
+import { reportError, useSession } from '../store.ts'
 import { DialogCard } from './DialogCard.tsx'
 import { ArrowDownIcon } from './icons.tsx'
 import { Indicator } from './Indicator.tsx'
 import { Markdown } from './Markdown.tsx'
 import { TaskCard } from './TaskCard.tsx'
-import { folderName } from './TitleBar.tsx'
 import { ToolGroup } from './ToolGroup.tsx'
 import { UserMessage } from './UserMessage.tsx'
 
@@ -54,6 +54,7 @@ function useStickToBottom(sent: number) {
 }
 
 function ExitCard({ code, stderr }: { code: number | null; stderr: string }) {
+  const session = useSession()
   return (
     <div className="mt-3 rounded-xl border border-[#5a2c2e] bg-[#1f1718] px-4 py-3.5" role="alert">
       <div className="font-semibold text-bright">
@@ -63,7 +64,7 @@ function ExitCard({ code, stderr }: { code: number | null; stderr: string }) {
         <pre className="code mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-muted [overflow-wrap:anywhere]">{stderr.trim()}</pre>
       )}
       <button
-        onClick={() => void window.pixie.restart().catch(reportError)}
+        onClick={() => void window.pixie.restart(session).catch(reportError)}
         className="mt-3 h-[34px] rounded-[9px] bg-fg px-3.5 text-[14.5px] font-semibold text-bg"
       >
         Restart
@@ -123,7 +124,7 @@ export function Conversation({ view }: { view: View }) {
     }
   }
 
-  const empty = segments.length === 0 && !view.running && view.dialogs.length === 0 && !view.exit
+  const empty = segments.length === 0 && !view.running && view.dialogs.length === 0 && !view.exit && !view.loading
 
   return (
     <main className="relative min-h-0 flex-1">
@@ -132,6 +133,7 @@ export function Conversation({ view }: { view: View }) {
           {empty && view.projectDir && (
             <p className="pt-[18vh] text-center text-faint">What should pi do in {folderName(view.projectDir)}?</p>
           )}
+          {view.loading && segments.length === 0 && <p className="pt-[18vh] text-center text-faint">Loading session…</p>}
           {segments.map(render)}
           {checklists.map(({ key, items }) => (
             <TaskCard key={key} items={items} running={view.running} />

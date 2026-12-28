@@ -12,6 +12,8 @@ import { cleanEnv } from './env.ts'
 export const repo = fileURLToPath(new URL('../..', import.meta.url))
 export const piCli = join(repo, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js')
 
+export const SETTINGS = JSON.stringify({ defaultProvider: 'mock', defaultModel: 'mock-model' })
+
 export interface Recorded {
   session: PiSession
   events: SessionEvent[]
@@ -57,7 +59,7 @@ export async function createSandbox(): Promise<Sandbox> {
       },
     }),
   )
-  writeFileSync(join(agent, 'settings.json'), JSON.stringify({ defaultProvider: 'mock', defaultModel: 'mock-model' }))
+  writeFileSync(join(agent, 'settings.json'), SETTINGS)
   copyFileSync(join(repo, 'test', 'fixtures', 'extension.ts'), join(agent, 'extensions', 'fixture.ts'))
 
   const env = cleanEnv({ HOME: home, USERPROFILE: home, PI_CODING_AGENT_DIR: agent })

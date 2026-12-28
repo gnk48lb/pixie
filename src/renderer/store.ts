@@ -1,12 +1,24 @@
-/** The one view of the running session, fed by backend events. */
-import { useSyncExternalStore } from 'react'
+/** The views of the open sessions, fed by backend events, and which one is on screen. */
+import { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react'
+import type { OpenResult, SavedSession, SessionBatch } from '../shared/protocol.ts'
 import { initialView, reduce, type View, type ViewEvent } from '../shared/view.ts'
 
-let view: View = initialView
+export interface Workspace {
+  /** The open sessions, in the order they were opened. */
+  views: ReadonlyMap<string, View>
+  active: string | null
+  saved: SavedSession[]
+  /** Holds the notices that belong to no session. */
+  shell: View
+  /** A folder is being opened. */
+  opening: boolean
+}
+
+let state: Workspace = { views: new Map(), active: null, saved: [], shell: initialView, opening: false }
 const listeners = new Set<() => void>()
 
-export function dispatch(events: ViewEvent[]): void {
-  for (const event of events) view = reduce(view, event)
+function update(change: Partial<Workspace>): void {
+  state = { ...state, ...change }
   for (const listener of listeners) listener()
 }
 
@@ -15,13 +27,125 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-export const useView = (): View => useSyncExternalStore(subscribe, () => view)
+export const useWorkspace = (): Workspace => useSyncExternalStore(subscribe, () => state)
 
-window.pixie.onEvents(dispatch)
+export const activeView = ({ views, active }: Workspace): View => (active && views.get(active)) || initialView
+
+/** The session the components below are showing. */
+export const SessionContext = createContext('')
+export const useSession = (): string => useContext(SessionContext)
+
+function receive(batches: SessionBatch[]): void {
+  const views = new Map(state.views)
+  let ran = false
+  for (const { session, events } of batches) {
+    let view = views.get(session) ?? initialView
+    for (const event of events) {
+      view = reduce(view, event)
+      if (event.type === 'run-end') ran = true
+    }
+    views.set(session, view)
+  }
+  update({ views })
+  // A finished run is what changes the saved list.
+  if (ran) refreshSaved()
+}
+
+window.pixie.onEvents(receive)
+
+/** Changes one view from the UI side, such as dismissing a notice; no session means the shell's. */
+export function dispatch(session: string | null, events: ViewEvent[]): void {
+  const target = session ? state.views.get(session) : state.shell
+  if (!target) return
+  const view = events.reduce(reduce, target)
+  update(session ? { views: new Map(state.views).set(session, view) } : { shell: view })
+}
 
 /** For failures of the UI's own calls, which no backend event reports. */
 export function reportError(error: unknown): void {
   const text = error instanceof Error ? error.message : String(error)
   // Electron prefixes errors thrown across IPC with the channel name.
-  dispatch([{ type: 'notice', level: 'error', text: text.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') }])
+  dispatch(null, [{ type: 'notice', level: 'error', text: text.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') }])
+}
+
+export function activate(session: string | null): void {
+  update({ active: session })
+  void window.pixie.activate(session).catch(reportError)
+}
+
+let listing = false
+let listAgain = false
+
+export function refreshSaved(): void {
+  if (listing) {
+    listAgain = true
+    return
+  }
+  listing = true
+  window.pixie
+    .listSessions()
+    .then((saved) => update({ saved }), reportError)
+    .finally(() => {
+      listing = false
+      if (listAgain) {
+        listAgain = false
+        refreshSaved()
+      }
+    })
+}
+
+// Sessions can be added from a terminal while pixie is in the background.
+window.addEventListener('focus', refreshSaved)
+
+async function show(request: Promise<OpenResult>): Promise<void> {
+  const result = await request
+  if (result.ok) activate(result.session)
+  else if (result.error) reportError(result.error)
+}
+
+export async function openSaved(file: string): Promise<void> {
+  await show(window.pixie.openSaved(file)).catch(reportError)
+}
+
+/** Starts a session in `dir`, asking for a folder when none is given. */
+export async function openFolder(dir?: string): Promise<void> {
+  try {
+    const target = dir ?? (await window.pixie.pickFolder())
+    if (!target) return
+    update({ opening: true })
+    await show(window.pixie.openProject(target))
+  } catch (error) {
+    reportError(error)
+  } finally {
+    update({ opening: false })
+  }
+}
+
+/** A new session in the folder on screen. */
+export function newSession(): void {
+  const view = activeView(state)
+  if (!view.projectDir) void openFolder()
+  // One that nothing was said in is already new.
+  else if (view.items.length === 0 && !view.loading && !view.exit) {
+    document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus()
+  } else void openFolder(view.projectDir)
+}
+
+const kept = new Map<string, unknown>()
+
+/**
+ * State that outlives its component, for what a person typed into a session and left there.
+ * Updates are stored at once, so they also count when the component is already gone.
+ */
+export function useKept<T>(key: string, initial: T): [T, (next: T | ((current: T) => T)) => void] {
+  const read = (): T => (kept.has(key) ? (kept.get(key) as T) : initial)
+  const [, render] = useState(0)
+  const set = useCallback(
+    (next: T | ((current: T) => T)) => {
+      kept.set(key, typeof next === 'function' ? (next as (current: T) => T)(read()) : next)
+      render((count) => count + 1)
+    },
+    [key],
+  )
+  return [read(), set]
 }

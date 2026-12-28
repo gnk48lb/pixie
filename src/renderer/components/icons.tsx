@@ -33,6 +33,20 @@ export const NewSessionIcon = () => (
   </Icon>
 )
 
+export const SidebarIcon = () => (
+  <Icon>
+    <rect x="2.5" y="3" width="13" height="12" rx="2" />
+    <path d="M7 3v12" />
+  </Icon>
+)
+
+export const SearchIcon = () => (
+  <Icon size={15}>
+    <circle cx="8" cy="8" r="4.8" />
+    <path d="m11.6 11.6 3 3" />
+  </Icon>
+)
+
 export const PlusIcon = () => (
   <Icon>
     <path d="M9 3.5v11M3.5 9h11" />

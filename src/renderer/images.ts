@@ -1,7 +1,7 @@
 /** Images pasted, dropped or picked for the next message. */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import type { ImageAttachment } from '../shared/protocol.ts'
-import { reportError } from './store.ts'
+import { reportError, useKept } from './store.ts'
 
 export interface Attachment extends ImageAttachment {
   id: number
@@ -31,9 +31,12 @@ export interface Images {
   restore(images: Attachment[]): void
 }
 
-export function useImages(): Images {
-  const [list, setList] = useState<Attachment[]>([])
-  const nextId = useRef(1)
+let nextId = 1
+const none: Attachment[] = []
+
+/** The images waiting in one session's message box. */
+export function useImages(session: string): Images {
+  const [list, setList] = useKept(`${session}:images`, none)
 
   const add = useCallback((files: File[]) => {
     for (const file of files) {
@@ -41,12 +44,12 @@ export function useImages(): Images {
       else if (file.size > MAX_BYTES) reportError(`${file.name || 'Image'} is larger than 20 MB`)
       else {
         read(file).then((data) => {
-          const image = { id: nextId.current++, data, mimeType: file.type }
+          const image = { id: nextId++, data, mimeType: file.type }
           setList((current) => (current.length < MAX_COUNT ? [...current, image] : current))
         }, reportError)
       }
     }
-  }, [])
+  }, [setList])
 
   return {
     list,
