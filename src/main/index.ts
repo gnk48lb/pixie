@@ -15,9 +15,11 @@ function visible(bounds: Bounds): boolean {
 function createWindow(): BrowserWindow {
   const store = new Store(join(app.getPath('userData'), 'pixie.json'))
   const saved = store.bounds
+  // A scaled-up display can be smaller than the default size.
+  const { workArea } = screen.getPrimaryDisplay()
   const window = new BrowserWindow({
-    width: 1128,
-    height: 800,
+    width: Math.min(1128, workArea.width),
+    height: Math.min(800, workArea.height),
     ...(saved && visible(saved) ? saved : {}),
     minWidth: 560,
     minHeight: 420,
@@ -25,7 +27,7 @@ function createWindow(): BrowserWindow {
     title: 'pixie',
     backgroundColor: BACKGROUND,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: BACKGROUND, symbolColor: '#b4b2ad', height: 42 },
+    titleBarOverlay: { color: BACKGROUND, symbolColor: '#b4b2ad', height: 36 },
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       sandbox: true,

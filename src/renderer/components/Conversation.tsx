@@ -65,7 +65,7 @@ function ExitCard({ code, stderr }: { code: number | null; stderr: string }) {
       )}
       <button
         onClick={() => void window.pixie.restart(session).catch(reportError)}
-        className="mt-3 h-[34px] rounded-[9px] bg-fg px-3.5 text-[14.5px] font-semibold text-bg"
+        className="mt-3 h-[34px] rounded-[9px] bg-fg px-3.5 text-[14px] font-semibold text-bg"
       >
         Restart
       </button>
@@ -100,7 +100,7 @@ export function Conversation({ view }: { view: View }) {
         )
       case 'group':
         return (
-          <ToolGroup key={segment.key} entries={segment.entries} tools={view.tools} projectDir={view.projectDir} waitingId={waitingId} />
+          <ToolGroup key={segment.key} id={segment.key} entries={segment.entries} tools={view.tools} projectDir={view.projectDir} waitingId={waitingId} />
         )
       case 'custom':
         return (
@@ -111,13 +111,13 @@ export function Conversation({ view }: { view: View }) {
         )
       case 'notice':
         return (
-          <div key={segment.key} className="mb-2.5 text-center text-[13.5px] text-faint">
+          <div key={segment.key} className="mb-2.5 text-center text-[13px] text-faint">
             {segment.text}
           </div>
         )
       case 'error':
         return (
-          <div key={segment.key} role="alert" className="mb-2.5 rounded-xl border border-[#5a2c2e] bg-[#1f1718] px-4 py-2.5 text-[14.5px] text-remove [overflow-wrap:anywhere]">
+          <div key={segment.key} role="alert" className="mb-2.5 rounded-xl border border-[#5a2c2e] bg-[#1f1718] px-4 py-2.5 text-[14px] text-remove [overflow-wrap:anywhere]">
             {segment.text}
           </div>
         )
@@ -129,7 +129,7 @@ export function Conversation({ view }: { view: View }) {
   return (
     <main className="relative min-h-0 flex-1">
       <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto [scrollbar-gutter:stable_both-edges]">
-        <div ref={content} className="mx-auto flex max-w-[906px] flex-col px-[5px] pt-[14px] pb-4">
+        <div ref={content} className="mx-auto flex max-w-[778px] flex-col px-[5px] pt-[14px] pb-4">
           {empty && view.projectDir && (
             <p className="pt-[18vh] text-center text-faint">What should pi do in {folderName(view.projectDir)}?</p>
           )}

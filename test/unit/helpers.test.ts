@@ -3,7 +3,7 @@ import { createLineSplitter } from '../../src/main/pi/jsonl.ts'
 import { piEnv } from '../../src/main/pi/env.ts'
 import { stripAnsi } from '../../src/shared/ansi.ts'
 import { parseChecklist } from '../../src/shared/checklist.ts'
-import { formatCount, formatElapsed } from '../../src/shared/format.ts'
+import { formatCount, formatElapsed, withoutAmounts } from '../../src/shared/format.ts'
 import { diffCounts, displayPath, groupSummary, parseDiff, runningLabel, toolTitle } from '../../src/shared/tools.ts'
 
 describe('record framing', () => {
@@ -98,5 +98,15 @@ describe('numbers', () => {
       '12.3k',
       '272k',
     ])
+  })
+})
+
+describe('status lines', () => {
+  it('lose their money amounts and nothing else', () => {
+    const line = '本轮 $0.00041 · 命中 91% · 入 5.0k / 出 210 · 本条消息 3 轮 $0.00130'
+    expect(withoutAmounts(line)).toBe('本轮 · 命中 91% · 入 5.0k / 出 210 · 本条消息 3 轮')
+    expect(withoutAmounts('累计 $1.20 · $0.5')).toBe('累计')
+    expect(withoutAmounts('$12.50')).toBe('')
+    for (const kept of ['preset:explore', 'verify:on  ·  $HOME', 'step $1a']) expect(withoutAmounts(kept)).toBe(kept)
   })
 })

@@ -26,7 +26,7 @@ function Queue({ view, onClear }: { view: View; onClear: () => void }) {
   ]
   if (rows.length === 0) return null
   return (
-    <div className="mb-2 flex items-start gap-2.5 rounded-[10px] border border-dashed border-[#45443f] py-1 pr-2 pl-3.5 text-[14.5px]">
+    <div className="mb-2 flex items-start gap-2.5 rounded-[10px] border border-dashed border-[#45443f] py-1 pr-2 pl-3.5 text-[14px]">
       <ul className="max-h-24 min-w-0 flex-1 overflow-y-auto">
         {rows.map((row, at) => (
           <li key={at} className="flex gap-2.5">
@@ -35,7 +35,7 @@ function Queue({ view, onClear }: { view: View; onClear: () => void }) {
           </li>
         ))}
       </ul>
-      <button onClick={onClear} title="Move back into the message box" className="shrink-0 rounded-[7px] px-2 text-[13.5px] text-muted hover:bg-hover hover:text-fg">
+      <button onClick={onClear} title="Move back into the message box" className="shrink-0 rounded-[7px] px-2 text-[13px] text-muted hover:bg-hover hover:text-fg">
         Clear queue
       </button>
     </div>
@@ -67,11 +67,11 @@ export function Footer({ view, images }: { view: View; images: Images }) {
 
   return (
     <footer className="shrink-0 px-[14px]">
-      <div className="mx-auto max-w-[896px]">
+      <div className="mx-auto max-w-[768px]">
         <Widgets view={view} placement="above" />
         <Queue view={view} onClear={clearQueue} />
         {view.info && !view.info.model && (
-          <div className="mb-2 flex items-center gap-3 rounded-[10px] border border-[#54472a] bg-[#1d1b16] px-3.5 py-2 text-[14.5px]">
+          <div className="mb-2 flex items-center gap-3 rounded-[10px] border border-[#54472a] bg-[#1d1b16] px-3.5 py-2 text-[14px]">
             <span className="min-w-0 flex-1">
               No model is set up yet. Run <code className="font-mono text-accent">pi auth login</code> in a terminal, then restart.
             </span>

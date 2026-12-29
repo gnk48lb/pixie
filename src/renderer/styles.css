@@ -15,6 +15,7 @@
   --color-menu: #1f1f1e;
   --color-hover: #2c2c2a;
   --color-accent: #ec8a86;
+  --color-code: #ec7e7e;
   --color-link: #6da7ec;
   --color-ring: #5b9cf0;
   --color-add: #9fd472;
@@ -22,7 +23,9 @@
   --color-warn: #e0b064;
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', system-ui,
     sans-serif;
-  --font-mono: 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', ui-monospace, monospace;
+  /* Chinese in code falls to NSimSun, as it does in a terminal. */
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, 'NSimSun', 'SimSun', 'Noto Sans Mono CJK SC', ui-monospace,
+    monospace;
 }
 
 @layer base {
@@ -37,9 +40,16 @@
     background: var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    font-size: 16px;
-    line-height: 1.6;
+    font-size: 15px;
+    line-height: 1.5;
     color-scheme: dark;
+  }
+  code,
+  pre,
+  kbd,
+  samp,
+  .font-mono {
+    font-variant-ligatures: none;
   }
   button:not(:disabled) {
     cursor: pointer;
@@ -201,18 +211,18 @@
   }
   & :not(pre) > code {
     padding: 1px 5px;
-    border: 1px solid #343332;
+    border: 1px solid #383838;
     border-radius: 6px;
     background: #212121;
-    color: var(--color-accent);
+    color: var(--color-code);
     font-family: var(--font-mono);
-    font-size: 0.875em;
+    font-size: 0.9em;
   }
 }
 
 .code {
   font-family: var(--font-mono);
-  font-size: 13.5px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 17px;
   tab-size: 4;
 }

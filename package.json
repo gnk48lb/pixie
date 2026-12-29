@@ -24,6 +24,7 @@
     "node-pty": "1.1.0"
   },
   "devDependencies": {
+    "@fontsource/jetbrains-mono": "6.0.1",
     "@playwright/test": "1.66.1",
     "@shikijs/langs": "4.8.2",
     "@shikijs/themes": "4.8.2",

@@ -36,7 +36,7 @@ export function Sidebar({ workspace, piVersion }: { workspace: Workspace; piVers
   const groups = sidebarGroups(workspace.saved, workspace.views, workspace.active, query)
 
   return (
-    <nav aria-label="Sessions" className="flex min-h-0 shrink-0 flex-col border-r border-[#262625] bg-[#111110] px-2 pt-1.5 pb-2 text-[14.5px]" style={{ width: SIDEBAR_WIDTH }}>
+    <nav aria-label="Sessions" className="flex min-h-0 shrink-0 flex-col border-r border-[#262625] bg-[#111110] px-2 pt-1.5 pb-2 text-[14px]" style={{ width: SIDEBAR_WIDTH }}>
       <button onClick={newSession} className="flex h-9 shrink-0 items-center gap-[9px] rounded-[10px] bg-[#232322] px-2.5 text-bright hover:bg-hover">
         <PlusIcon />
         New session

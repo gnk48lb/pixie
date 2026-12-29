@@ -64,8 +64,8 @@ export function ModelMenu({ info }: { info: SessionInfo }) {
       {open && (
         <div role="group" aria-label="Model and thinking" className="absolute right-0 bottom-full z-10 mb-2 w-max max-w-[min(520px,80vw)] min-w-80 rounded-xl border border-[#343332] bg-menu p-1.5 text-fg shadow-[0_12px_32px_rgba(0,0,0,.45)]">
           <div className="max-h-[min(320px,45vh)] overflow-y-auto">
-            {!choices && <p className="px-2.5 py-1 text-[13.5px] text-faint">Loading…</p>}
-            {choices?.models.length === 0 && <p className="px-2.5 py-1 text-[13.5px] whitespace-normal text-faint">No models are set up.</p>}
+            {!choices && <p className="px-2.5 py-1 text-[13px] text-faint">Loading…</p>}
+            {choices?.models.length === 0 && <p className="px-2.5 py-1 text-[13px] whitespace-normal text-faint">No models are set up.</p>}
             {providers.map((provider) => (
               <div key={provider}>
                 <div className="px-2.5 py-0.5 text-[12px] text-faint">{provider}</div>

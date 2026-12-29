@@ -19,6 +19,9 @@ extraResources:
     to: node
   - from: LICENSE
     to: LICENSE.pixie.txt
+  # The bundled font's licence has to travel with it.
+  - from: licenses
+    to: licenses
   # Run by the bundled Node, like pi, so it lies outside app.asar.
   - from: src/helpers/list-sessions.mjs
     to: list-sessions.mjs

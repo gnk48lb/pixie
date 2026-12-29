@@ -20,7 +20,7 @@ export const UserMessage = memo(function UserMessage({ text, images }: { text: s
             {text}
           </div>
           {long && (
-            <button className="mt-1 text-[13.5px] text-muted hover:text-fg" onClick={() => setOpen(!open)}>
+            <button className="mt-1 text-[13px] text-muted hover:text-fg" onClick={() => setOpen(!open)}>
               {open ? 'Show less' : 'Show more'}
             </button>
           )}
