@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { StartupInfo } from '../shared/protocol.ts'
 import type { View } from '../shared/view.ts'
+import { ChangesPanel } from './components/ChangesPanel.tsx'
 import { Conversation } from './components/Conversation.tsx'
 import { Footer } from './components/Footer.tsx'
 import { Sidebar } from './components/Sidebar.tsx'
@@ -54,18 +55,32 @@ function useSidebar(): [boolean, () => void] {
   return [open, toggle]
 }
 
-/** Ctrl+` for the terminal. Captured first, so that they also work while typing in it. */
-function useShortcuts(toggleTerminal: () => void) {
+/** Ctrl+` for the terminal, Ctrl+Shift+D for the changes. Captured first, so they work while typing. */
+function useShortcuts(toggleTerminal: () => void, toggleChanges: () => void) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!event.ctrlKey || event.altKey || event.metaKey) return
-      if (event.code !== 'Backquote') return
+      if (event.code === 'Backquote') toggleTerminal()
+      else if (event.shiftKey && event.code === 'KeyD') toggleChanges()
+      else return
       event.preventDefault()
-      toggleTerminal()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [toggleTerminal])
+  }, [toggleTerminal, toggleChanges])
+}
+
+/** Changes when a tool call settles or a run ends: the moments files are likely to have changed. */
+function revisionOf(view: View): string {
+  const settled = Object.values(view.tools).filter((tool) => tool.status !== 'pending' && tool.status !== 'running')
+  return `${settled.length}:${view.running}`
+}
+
+/** Closing a panel from the keyboard must not leave the focus nowhere. */
+function keepFocus(): void {
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body) focusComposer()
+  })
 }
 
 export function App() {
@@ -74,14 +89,16 @@ export function App() {
   const [startup, setStartup] = useState<StartupInfo | null>(null)
   const [sidebar, toggleSidebar] = useSidebar()
   const [terminal, setTerminal] = useState(false)
+  const [changes, setChanges] = useState(false)
   const toggleTerminal = useCallback(() => {
     setTerminal((open) => !open)
-    // Closing it from the keyboard must not leave the focus nowhere.
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) focusComposer()
-    })
+    keepFocus()
   }, [])
-  useShortcuts(toggleTerminal)
+  const toggleChanges = useCallback(() => {
+    setChanges((open) => !open)
+    keepFocus()
+  }, [])
+  useShortcuts(toggleTerminal, toggleChanges)
   const waiting = !sidebar && [...workspace.views].some(([id, each]) => id !== workspace.active && each.dialogs.length > 0)
 
   useEffect(() => {
@@ -100,12 +117,12 @@ export function App() {
         waiting={waiting}
         terminal={terminal}
         onToggleTerminal={toggleTerminal}
-        changes={false}
-        onToggleChanges={() => {}}
+        changes={changes}
+        onToggleChanges={toggleChanges}
       />
       <div className="flex min-h-0 flex-1">
         {sidebar && <Sidebar workspace={workspace} piVersion={startup?.piVersion} />}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-[300px] flex-1 flex-col">
           {workspace.active && view.projectDir ? (
             <Session key={workspace.active} id={workspace.active} view={view} />
           ) : (
@@ -115,6 +132,9 @@ export function App() {
             <TerminalPanel key={view.projectDir} session={workspace.active} dir={view.projectDir} onClose={toggleTerminal} />
           )}
         </div>
+        {changes && workspace.active && view.projectDir && (
+          <ChangesPanel key={view.projectDir} session={workspace.active} revision={revisionOf(view)} onClose={toggleChanges} />
+        )}
       </div>
       <Toasts session={workspace.active} toasts={view.toasts} shell={workspace.shell.toasts} />
     </div>

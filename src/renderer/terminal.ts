@@ -16,6 +16,8 @@ export interface Screen {
 
 const screens = new Map<string, Screen>()
 
+const FONT = "'JetBrains Mono', 'Cascadia Mono', Consolas, 'NSimSun', 'SimSun', monospace"
+
 const theme = {
   background: '#151515',
   foreground: '#e9e8e4',
@@ -44,8 +46,8 @@ function screen(id: string): Screen {
   const known = screens.get(id)
   if (known) return known
   const xterm = new Terminal({
-    fontFamily: "'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace",
-    fontSize: 13,
+    fontFamily: FONT,
+    fontSize: 12,
     cursorBlink: true,
     scrollback: 5000,
     theme,
@@ -94,6 +96,8 @@ window.pixie.onTerminal(({ id, data, exit }) => {
 
 /** Puts the shell of the session's folder into `container`, starting one when there is none. */
 export async function attach(session: string, container: HTMLElement, signal: AbortSignal): Promise<Screen | null> {
+  // xterm measures a character once, so the bundled font has to be there before it does.
+  await Promise.all([document.fonts.load('12px "JetBrains Mono"'), document.fonts.load('bold 12px "JetBrains Mono"')])
   const { id, conptyBuild } = await window.pixie.openTerminal(session, 80, 24)
   if (signal.aborted) return null
   const target = screen(id)
