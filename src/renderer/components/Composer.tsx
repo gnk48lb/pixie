@@ -145,7 +145,7 @@ export function Composer({ text, setText, images, running, disabled, imageInput,
                 onMouseMove={() => menu.select(at)}
                 className={`flex h-[31px] w-full items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-left whitespace-nowrap ${at === menu.selected ? 'bg-hover' : ''}`}
               >
-                <span className="min-w-32 shrink-0 font-mono text-[13.5px]">/{command.name}</span>
+                <span className="min-w-32 shrink-0 font-mono text-[13px]">/{command.name}</span>
                 <span className="min-w-0 truncate text-[13px] text-muted">{command.description}</span>
                 <span className="ml-auto shrink-0 text-[12px] text-faint">{command.source}</span>
               </button>
@@ -154,7 +154,7 @@ export function Composer({ text, setText, images, running, disabled, imageInput,
         </ul>
       )}
 
-      <div className="rounded-2xl border border-line-strong bg-raised">
+      <div className="rounded-[14px] border border-line-strong bg-raised">
         {images.list.length > 0 && (
           <div className="flex flex-wrap gap-2 px-3 pt-3">
             {images.list.map((image) => (
@@ -173,7 +173,7 @@ export function Composer({ text, setText, images, running, disabled, imageInput,
             {!imageInput && <p className="w-full text-[13px] text-warn">The current model does not accept images.</p>}
           </div>
         )}
-        <div className="flex items-end gap-[9px] py-[9px] pr-2.5 pl-[9px]">
+        <div className="flex items-end gap-[9px] py-[5px] pr-2.5 pl-[9px]">
           <button
             aria-label="Attach images"
             title="Attach images"
@@ -203,7 +203,7 @@ export function Composer({ text, setText, images, running, disabled, imageInput,
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
-            className="min-h-8 min-w-0 flex-1 resize-none bg-transparent py-[3px] outline-none placeholder:text-faint"
+            className="min-h-8 min-w-0 flex-1 resize-none bg-transparent py-[5px] outline-none placeholder:text-faint"
           />
           {running ? (
             <button aria-label="Stop" title="Stop (Esc)" onClick={onStop} className="mb-px flex size-[30px] shrink-0 items-center justify-center rounded-full bg-fg text-bg">

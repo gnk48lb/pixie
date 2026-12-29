@@ -13,14 +13,14 @@ function Choice({ label, primary, onClick }: { label: ReactNode; primary?: boole
   const refusal = typeof label === 'string' && REFUSAL.test(label)
   const look = primary && !refusal ? 'bg-fg font-semibold text-bg' : `border border-[#45443f] hover:bg-hover ${refusal ? 'text-remove' : ''}`
   return (
-    <button type="button" onClick={onClick} className={`min-h-[34px] max-w-full rounded-[9px] px-3.5 py-1 text-[14.5px] ${look}`}>
+    <button type="button" onClick={onClick} className={`min-h-[34px] max-w-full rounded-[9px] px-3.5 py-1 text-[14px] ${look}`}>
       {label}
     </button>
   )
 }
 
 const field =
-  'w-full rounded-lg border border-[#45443f] bg-bg px-3 py-2 text-[14.5px] outline-none focus-visible:border-ring'
+  'w-full rounded-lg border border-[#45443f] bg-bg px-3 py-2 text-[14px] outline-none focus-visible:border-ring'
 
 export function DialogCard({ dialog, count }: { dialog: Dialog; count: number }) {
   const [value, setValue] = useState(dialog.method === 'editor' ? (dialog.prefill ?? '') : '')
@@ -70,7 +70,7 @@ export function DialogCard({ dialog, count }: { dialog: Dialog; count: number })
           <ul className="max-h-64 overflow-y-auto">
             {dialog.options.map((option, at) => (
               <li key={at}>
-                <button onClick={() => answer({ value: option.value })} className="w-full rounded-lg px-3 py-1 text-left text-[14.5px] hover:bg-hover">
+                <button onClick={() => answer({ value: option.value })} className="w-full rounded-lg px-3 py-1 text-left text-[14px] hover:bg-hover">
                   {option.label}
                 </button>
               </li>
@@ -80,7 +80,7 @@ export function DialogCard({ dialog, count }: { dialog: Dialog; count: number })
 
       {dialog.method === 'confirm' && (
         <>
-          {dialog.message && <p className="mb-3 text-[14.5px] whitespace-pre-wrap text-soft">{dialog.message}</p>}
+          {dialog.message && <p className="mb-3 text-[14px] whitespace-pre-wrap text-soft">{dialog.message}</p>}
           <div className="flex gap-2">
             <Choice label="Yes" primary onClick={() => answer({ confirmed: true })} />
             <Choice label="No" onClick={() => answer({ confirmed: false })} />

@@ -63,7 +63,8 @@ async function launch(): Promise<void> {
   page = await app.firstWindow()
   page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
   page.on('pageerror', (error) => problems.push(error.message))
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1128, 752))
+  // A common laptop with a large display scale; the screenshots show what fits there.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 640))
   // Screenshots need a shown window.
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isVisible())).toBe(true)
 }
@@ -175,7 +176,12 @@ test('checklist, confirmation, steering and stop', async () => {
 
   box.model.queue({ text: '好，先跑全部测试。', tools: [{ name: 'bash', args: { command: busyFor(20), description: '跑全部测试' } }] })
   await say('再跑一遍全部测试。')
-  await expect(page.getByRole('button', { name: /Running a command/ })).toBeVisible()
+  // A group of calls opens only when asked to, and then stays open.
+  const group = page.getByRole('button', { name: /Running a command/ })
+  await expect(group).toHaveAttribute('aria-expanded', 'false')
+  await group.click()
+  const call = page.getByRole('button', { name: '跑全部测试' })
+  await expect(call).toBeVisible()
   await say('表头也改成中文')
   await expect(page.getByText('Queued · steer')).toBeVisible()
   await shot('5-running')
@@ -184,6 +190,7 @@ test('checklist, confirmation, steering and stop', async () => {
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
   await expect(message()).toHaveValue('表头也改成中文')
   await expect(page.getByText('Queued · steer')).toHaveCount(0)
+  await expect(call).toBeVisible()
 })
 
 test('the command menu and image attachments', async () => {
