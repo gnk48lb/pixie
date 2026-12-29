@@ -79,6 +79,20 @@ export const ArrowDownIcon = () => (
   </Icon>
 )
 
+export const TrashIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.6 9.5h6.8L12 4M6.5 6.5v4.5M9.5 6.5v4.5" />
+  </svg>
+)
+
+export const MoreIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+    <circle cx="3.5" cy="8" r="1.3" />
+    <circle cx="8" cy="8" r="1.3" />
+    <circle cx="12.5" cy="8" r="1.3" />
+  </svg>
+)
+
 export const CloseIcon = ({ size = 14 }: { size?: number }) => (
   <Icon size={size}>
     <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" />
