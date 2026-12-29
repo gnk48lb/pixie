@@ -31,7 +31,7 @@ export default defineConfig({
   },
   renderer: {
     plugins: [react(), tailwindcss(), contentSecurityPolicy()],
-    // Small font files would otherwise become data: URLs, which the policy above refuses.
+    // Small assets would otherwise become data: URLs, which the policy above refuses for anything but images.
     build: { assetsInlineLimit: 0 },
   },
 })
