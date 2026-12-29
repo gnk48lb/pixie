@@ -51,7 +51,7 @@ function receive(batches: SessionBatch[]): void {
   if (ran) refreshSaved()
 }
 
-window.pixie.onEvents(receive)
+window.pincers.onEvents(receive)
 
 /** Changes one view from the UI side, such as dismissing a notice; no session means the shell's. */
 export function dispatch(session: string | null, events: ViewEvent[]): void {
@@ -70,7 +70,7 @@ export function reportError(error: unknown): void {
 
 export function activate(session: string | null): void {
   update({ active: session })
-  void window.pixie.activate(session).catch(reportError)
+  void window.pincers.activate(session).catch(reportError)
 }
 
 let listing = false
@@ -84,7 +84,7 @@ export function refreshSaved(): void {
   }
   listing = true
   listedAt = Date.now()
-  window.pixie
+  window.pincers
     .listSessions()
     .then((saved) => update({ saved }), reportError)
     .finally(() => {
@@ -96,7 +96,7 @@ export function refreshSaved(): void {
     })
 }
 
-// Sessions can be added from a terminal while pixie is in the background. Listing reads every
+// Sessions can be added from a terminal while Pincers is in the background. Listing reads every
 // session file, so coming back and forth does not repeat it each time.
 window.addEventListener('focus', () => {
   if (Date.now() - listedAt > 10_000) refreshSaved()
@@ -109,7 +109,7 @@ async function show(request: Promise<OpenResult>): Promise<void> {
 }
 
 export async function openSaved(file: string): Promise<void> {
-  await show(window.pixie.openSaved(file)).catch(reportError)
+  await show(window.pincers.openSaved(file)).catch(reportError)
 }
 
 export function focusComposer(): void {
@@ -124,10 +124,10 @@ export async function openFolder(dir?: string): Promise<void> {
   if (openingFolder) return
   openingFolder = true
   try {
-    const target = dir ?? (await window.pixie.pickFolder())
+    const target = dir ?? (await window.pincers.pickFolder())
     if (!target) return
     update({ opening: true })
-    await show(window.pixie.openProject(target))
+    await show(window.pincers.openProject(target))
   } catch (error) {
     reportError(error)
   } finally {

@@ -1,8 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { PixieApi, SessionBatch, TerminalEvent } from '../shared/protocol.ts'
+import type { PincersApi, SessionBatch, TerminalEvent } from '../shared/protocol.ts'
 
-const call = (name: Exclude<keyof PixieApi, 'onEvents' | 'onTerminal'>) => (...args: unknown[]) =>
-  ipcRenderer.invoke(`pixie:${name}`, ...args) as Promise<never>
+const call = (name: Exclude<keyof PincersApi, 'onEvents' | 'onTerminal'>) => (...args: unknown[]) =>
+  ipcRenderer.invoke(`pincers:${name}`, ...args) as Promise<never>
 
 const listen =
   <T>(channel: string) =>
@@ -14,7 +14,7 @@ const listen =
     }
   }
 
-const api: PixieApi = {
+const api: PincersApi = {
   startup: call('startup'),
   pickFolder: call('pickFolder'),
   openProject: call('openProject'),
@@ -35,8 +35,8 @@ const api: PixieApi = {
   resizeTerminal: call('resizeTerminal'),
   changes: call('changes'),
   openExternal: call('openExternal'),
-  onEvents: listen<SessionBatch[]>('pixie:events'),
-  onTerminal: listen<TerminalEvent>('pixie:terminal'),
+  onEvents: listen<SessionBatch[]>('pincers:events'),
+  onTerminal: listen<TerminalEvent>('pincers:terminal'),
 }
 
-contextBridge.exposeInMainWorld('pixie', api)
+contextBridge.exposeInMainWorld('pincers', api)

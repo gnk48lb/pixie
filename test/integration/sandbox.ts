@@ -35,7 +35,7 @@ export interface Sandbox {
 }
 
 export async function createSandbox(): Promise<Sandbox> {
-  const root = mkdtempSync(join(tmpdir(), 'pixie-test-'))
+  const root = mkdtempSync(join(tmpdir(), 'pincers-test-'))
   const agent = join(root, 'agent')
   const project = join(root, 'project')
   const home = join(root, 'home')

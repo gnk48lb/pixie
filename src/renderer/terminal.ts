@@ -59,12 +59,12 @@ function screen(id: string): Screen {
   const created: Screen = { xterm, fit, element, session: '', ended: false }
   screens.set(id, created)
   xterm.onData((data) => {
-    if (!created.ended) return void window.pixie.writeTerminal(id, data).catch(reportError)
+    if (!created.ended) return void window.pincers.writeTerminal(id, data).catch(reportError)
     if (data !== '\r') return
     created.ended = false
-    window.pixie.openTerminal(created.session, xterm.cols, xterm.rows).catch(reportError)
+    window.pincers.openTerminal(created.session, xterm.cols, xterm.rows).catch(reportError)
   })
-  xterm.onResize(({ cols, rows }) => void window.pixie.resizeTerminal(id, cols, rows).catch(reportError))
+  xterm.onResize(({ cols, rows }) => void window.pincers.resizeTerminal(id, cols, rows).catch(reportError))
   xterm.attachCustomKeyEventHandler((event) => {
     if (!event.ctrlKey || event.altKey) return true
     // The app's own shortcuts.
@@ -84,7 +84,7 @@ function screen(id: string): Screen {
   return created
 }
 
-window.pixie.onTerminal(({ id, data, exit }) => {
+window.pincers.onTerminal(({ id, data, exit }) => {
   const target = screen(id)
   if (data !== undefined) target.xterm.write(data)
   if (exit !== undefined) {
@@ -98,7 +98,7 @@ window.pixie.onTerminal(({ id, data, exit }) => {
 export async function attach(session: string, container: HTMLElement, signal: AbortSignal): Promise<Screen | null> {
   // xterm measures a character once, so the bundled font has to be there before it does.
   await Promise.all([document.fonts.load('12px "JetBrains Mono"'), document.fonts.load('bold 12px "JetBrains Mono"')])
-  const { id, conptyBuild } = await window.pixie.openTerminal(session, 80, 24)
+  const { id, conptyBuild } = await window.pincers.openTerminal(session, 80, 24)
   if (signal.aborted) return null
   const target = screen(id)
   target.session = session
@@ -108,6 +108,6 @@ export async function attach(session: string, container: HTMLElement, signal: Ab
   if (!target.element.firstChild) target.xterm.open(target.element)
   target.fit.fit()
   // A resize is only reported when the size changes, and the shell may hold another.
-  await window.pixie.resizeTerminal(id, target.xterm.cols, target.xterm.rows)
+  await window.pincers.resizeTerminal(id, target.xterm.cols, target.xterm.rows)
   return target
 }

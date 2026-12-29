@@ -79,7 +79,7 @@ export class PiProcess {
   /** Sends a command and resolves with the response's `data`. */
   request<T = unknown>(command: RpcCommand): Promise<T> {
     if (this.ended) return Promise.reject(new Error('pi is not running'))
-    const id = `pixie-${this.nextId++}`
+    const id = `pincers-${this.nextId++}`
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: resolve as (data: unknown) => void, reject })
       this.write({ ...command, id })

@@ -117,7 +117,7 @@ async function filtersOff(git: Git): Promise<string[]> {
   }
   return [...names].flatMap((name) => {
     // `-c` splits at the first `=`, so such a filter could not be switched off.
-    if (name.includes('=')) throw new GitFailed(`This repository defines a git filter pixie will not run: ${name}`)
+    if (name.includes('=')) throw new GitFailed(`This repository defines a git filter Pincers will not run: ${name}`)
     return ['clean=', 'smudge=', 'process=', 'required=false'].map((entry) => `filter.${name}.${entry}`)
   })
 }

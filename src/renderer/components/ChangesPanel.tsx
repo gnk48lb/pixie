@@ -21,7 +21,7 @@ function useChanges(session: string): [Changes | null, () => void] {
       return
     }
     state.now = true
-    window.pixie
+    window.pincers
       .changes(session)
       .then(setChanges, reportError)
       .finally(() => {
@@ -44,7 +44,7 @@ function useRefresh(load: () => void, revision: string): void {
   useEffect(() => {
     // A commit typed into the terminal shows once its output has stopped.
     let timer = 0
-    const stop = window.pixie.onTerminal(() => {
+    const stop = window.pincers.onTerminal(() => {
       clearTimeout(timer)
       timer = window.setTimeout(load, 1000)
     })

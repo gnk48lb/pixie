@@ -1,5 +1,5 @@
 /**
- * pixie promises to leave the user's pi configuration alone. These tests compare the whole config folder
+ * Pincers promises to leave the user's pi configuration alone. These tests compare the whole config folder
  * before and after using every backend operation, so that any new write shows up, pi's own included.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -76,7 +76,7 @@ it('leaves every existing file as it was', async () => {
   expect(existsSync(join(box.project, '.pi'))).toBe(false)
 })
 
-// pi rewrites outdated config whenever it starts, in a terminal as much as under pixie. The list is
+// pi rewrites outdated config whenever it starts, in a terminal as much as under Pincers. The list is
 // exactly what the pinned pi does; a longer one after an upgrade must be looked at.
 it('adds only pi’s own startup migrations on an old config', async () => {
   writeFileSync(

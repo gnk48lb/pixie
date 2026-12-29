@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 if (process.platform !== 'win32') throw new Error('The installer only runs on Windows.')
-const installer = readdirSync('dist').find((name) => /^pixie-setup-.*\.exe$/.test(name))
+const installer = readdirSync('dist').find((name) => /^pincers-setup-.*\.exe$/.test(name))
 if (!installer) throw new Error('No installer in dist.')
 
-const target = join(mkdtempSync(join(tmpdir(), 'pixie-install-')), '安装 测试 pixie')
+const target = join(mkdtempSync(join(tmpdir(), 'pincers-install-')), '安装 测试 pincers')
 // NSIS takes everything after /D= as the folder, so it goes last and unquoted.
 const install = spawnSync(join('dist', installer), ['/S', `/D=${target}`], {
   stdio: 'inherit',
@@ -18,9 +18,9 @@ const install = spawnSync(join('dist', installer), ['/S', `/D=${target}`], {
 })
 if (install.status !== 0) throw new Error(`The installer exited with ${install.status ?? install.signal}.`)
 
-const exe = join(target, 'pixie.exe')
+const exe = join(target, 'Pincers.exe')
 for (const file of [
-  'pixie.exe',
+  'Pincers.exe',
   'resources/node/node.exe',
   'resources/node/LICENSE',
   'resources/list-sessions.mjs',
@@ -35,6 +35,6 @@ console.log(`Installed ${installer} to ${target}`)
 const tests = spawnSync('npx', ['playwright', 'test'], {
   stdio: 'inherit',
   shell: true,
-  env: { ...process.env, PIXIE_E2E_APP: exe },
+  env: { ...process.env, PINCERS_E2E_APP: exe },
 })
 process.exitCode = tests.status ?? 1

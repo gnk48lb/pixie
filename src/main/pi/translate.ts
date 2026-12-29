@@ -1,4 +1,4 @@
-/** Turns pi's RPC records into pixie's events. The only file that knows both shapes. */
+/** Turns pi's RPC records into Pincers' events. The only file that knows both shapes. */
 import type { JsonAgentSessionEvent, RpcExtensionUIRequest } from '@earendil-works/pi-coding-agent'
 import { stripAnsi } from '../../shared/ansi.ts'
 import type {

@@ -1,5 +1,5 @@
 /**
- * A pi session as the rest of pixie sees it. It offers one method per thing the UI can do, so nothing
+ * A pi session as the rest of Pincers sees it. It offers one method per thing the UI can do, so nothing
  * above this file can send pi an arbitrary command.
  */
 import type { RpcCommand, RpcSessionState, SessionEntry } from '@earendil-works/pi-coding-agent'

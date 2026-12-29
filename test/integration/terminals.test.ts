@@ -25,7 +25,7 @@ function start() {
 const soon = { timeout: 40_000, interval: 100 }
 
 describe('Terminals', () => {
-  it('runs one shell per folder, where `pi` is the one that comes with pixie', async () => {
+  it('runs one shell per folder, where `pi` is the one that comes with Pincers', async () => {
     const { terminals, printed } = start()
     const first = terminals.open(box.project, 100, 30)
     expect(first.started).toBe(true)

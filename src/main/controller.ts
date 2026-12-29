@@ -5,7 +5,7 @@ import type {
   DialogAnswer,
   ImageAttachment,
   OpenResult,
-  PixieApi,
+  PincersApi,
   SavedSession,
   SendMode,
   SessionBatch,
@@ -29,9 +29,9 @@ const IMAGE_TYPE = /^image\/(png|jpeg|gif|webp)$/
 const THINKING_LEVELS = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
 type Handlers = {
-  [Name in Exclude<keyof PixieApi, 'onEvents' | 'onTerminal'>]: (
-    ...args: Parameters<PixieApi[Name]>
-  ) => ReturnType<PixieApi[Name]>
+  [Name in Exclude<keyof PincersApi, 'onEvents' | 'onTerminal'>]: (
+    ...args: Parameters<PincersApi[Name]>
+  ) => ReturnType<PincersApi[Name]>
 }
 
 /** A terminal's width or height in characters, as the renderer measured it. */
@@ -55,7 +55,7 @@ export class Controller {
   private listed = new Map<string, SavedSession>()
   /** Saved sessions on their way to being opened, by file. */
   private opening = new Map<string, Promise<OpenResult>>()
-  /** Answers to the trust question given while pixie is running, by folder. */
+  /** Answers to the trust question given while Pincers is running, by folder. */
   private answered = new Map<string, string[]>()
   private queue: SessionBatch[] = []
   private flushing: NodeJS.Timeout | null = null
@@ -98,7 +98,7 @@ export class Controller {
       openExternal: (url) => this.openExternal(url),
     }
     for (const [name, handler] of Object.entries(handlers)) {
-      ipcMain.handle(`pixie:${name}`, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
+      ipcMain.handle(`pincers:${name}`, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
         if (event.senderFrame !== this.window.webContents.mainFrame) throw new Error('Unknown sender')
         return (handler as (...values: unknown[]) => unknown)(...args)
       })
@@ -109,7 +109,7 @@ export class Controller {
     return this.hub.busy > 0
   }
 
-  /** Asks before closing the window cuts runs short. False means pixie should stay. */
+  /** Asks before closing the window cuts runs short. False means Pincers should stay. */
   async mayClose(): Promise<boolean> {
     const busy = this.hub.busy
     if (busy === 0) return true
@@ -118,8 +118,8 @@ export class Controller {
     try {
       const { response } = await dialog.showMessageBox(this.window, {
         type: 'warning',
-        title: 'pixie',
-        message: 'Close pixie?',
+        title: 'Pincers',
+        message: 'Close Pincers?',
         detail:
           busy === 1
             ? 'pi is still working. Closing stops it.'
@@ -207,7 +207,7 @@ export class Controller {
     if (trusted === null) {
       const answer = await dialog.showMessageBox(this.window, {
         type: 'question',
-        title: 'pixie',
+        title: 'Pincers',
         message: 'Do you trust this folder?',
         detail:
           `${dir}\n\nIt has its own pi settings, prompts, skills or extensions. ` +
@@ -251,7 +251,7 @@ export class Controller {
   }
 
   private sendTerminal(event: TerminalEvent): void {
-    if (!this.window.isDestroyed()) this.window.webContents.send('pixie:terminal', event)
+    if (!this.window.isDestroyed()) this.window.webContents.send('pincers:terminal', event)
   }
 
   private emit(session: string, events: SessionEvent[]): void {
@@ -262,7 +262,7 @@ export class Controller {
     this.flushing ??= setTimeout(() => {
       this.flushing = null
       const batches = this.queue.splice(0)
-      if (!this.window.isDestroyed()) this.window.webContents.send('pixie:events', batches)
+      if (!this.window.isDestroyed()) this.window.webContents.send('pincers:events', batches)
     }, 16)
   }
 }

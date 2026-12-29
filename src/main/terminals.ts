@@ -1,4 +1,4 @@
-/** The built-in terminal: one shell per project folder, kept until pixie closes. */
+/** The built-in terminal: one shell per project folder, kept until Pincers closes. */
 import { release } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { type IPty, spawn } from 'node-pty'
@@ -30,14 +30,14 @@ export function defaultShell(env: NodeJS.ProcessEnv, platform = process.platform
   return { file: findOnPath('pwsh', env) ?? builtIn, args: ['-NoLogo'] }
 }
 
-/** The user's environment, with pixie's pi at the end of PATH: one they installed themselves still wins. */
+/** The user's environment, with Pincers' pi at the end of PATH: one they installed themselves still wins. */
 export function terminalEnv(env: NodeJS.ProcessEnv, { node, cli }: Launch, shimDir: string): NodeJS.ProcessEnv {
   const path = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
   return {
     ...env,
     [path]: env[path] ? `${env[path]}${delimiter}${shimDir}` : shimDir,
-    PIXIE_NODE_EXE: node,
-    PIXIE_PI_CLI: cli,
+    PINCERS_NODE_EXE: node,
+    PINCERS_PI_CLI: cli,
     TERM: 'xterm-256color',
     COLORTERM: 'truecolor',
   }

@@ -102,7 +102,7 @@ export function App() {
   const waiting = !sidebar && [...workspace.views].some(([id, each]) => id !== workspace.active && each.dialogs.length > 0)
 
   useEffect(() => {
-    window.pixie.startup().then((info) => {
+    window.pincers.startup().then((info) => {
       setStartup(info)
       refreshSaved()
     }, reportError)

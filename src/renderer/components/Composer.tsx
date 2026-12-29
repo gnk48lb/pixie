@@ -29,7 +29,7 @@ function useCommandMenu(text: string, session: string) {
       return
     }
     // Asked for each time: extensions and prompts can change while pi runs.
-    window.pixie.commands(session).then(setCommands, () => {})
+    window.pincers.commands(session).then(setCommands, () => {})
   }, [typing, session])
   useEffect(() => setSelected(0), [query])
 
@@ -74,7 +74,7 @@ export function Composer({ text, setText, images, running, disabled, imageInput,
     const sent = images.take()
     setText('')
     try {
-      await window.pixie.send(session, message, sent.map(({ data, mimeType }) => ({ data, mimeType })), mode)
+      await window.pincers.send(session, message, sent.map(({ data, mimeType }) => ({ data, mimeType })), mode)
     } catch (error) {
       reportError(error)
       setText((current) => current || message)
