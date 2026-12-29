@@ -1,5 +1,5 @@
-appId: io.github.gnk48lb.pixie
-productName: pixie
+appId: io.github.gnk48lb.pincers
+productName: Pincers
 directories:
   output: dist
   buildResources: build
@@ -15,7 +15,7 @@ extraResources:
   - from: build/node
     to: node
   - from: LICENSE
-    to: LICENSE.pixie.txt
+    to: LICENSE.pincers.txt
   # The bundled font's licence has to travel with it.
   - from: licenses
     to: licenses
@@ -26,6 +26,7 @@ extraResources:
 npmRebuild: false
 publish: null
 win:
+  icon: build/pincers.ico
   target:
     - target: nsis
       arch: [x64]
@@ -33,4 +34,4 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   perMachine: false
-  artifactName: pixie-setup-${version}.${ext}
+  artifactName: pincers-setup-${version}.${ext}

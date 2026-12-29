@@ -25,7 +25,7 @@ const field =
 export function DialogCard({ dialog, count }: { dialog: Dialog; count: number }) {
   const [value, setValue] = useState(dialog.method === 'editor' ? (dialog.prefill ?? '') : '')
   const session = useSession()
-  const answer = (reply: DialogAnswer) => void window.pixie.answerDialog(session, dialog.id, reply).catch(reportError)
+  const answer = (reply: DialogAnswer) => void window.pincers.answerDialog(session, dialog.id, reply).catch(reportError)
   const cancel = () => answer({ cancelled: true })
 
   // Extensions often put the thing being asked about under a one-line question.

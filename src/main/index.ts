@@ -5,6 +5,10 @@ import { type Bounds, Store } from './store.ts'
 
 const BACKGROUND = '#151515'
 
+// Electron would name the data folder after the product, with its capital. A folder given on the command
+// line (the end-to-end tests do) stays as given.
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', join(app.getPath('appData'), 'pincers'))
+
 function visible(bounds: Bounds): boolean {
   return screen.getAllDisplays().some(({ workArea }) => {
     const overlap = Math.min(bounds.x + bounds.width, workArea.x + workArea.width) - Math.max(bounds.x, workArea.x)
@@ -13,7 +17,7 @@ function visible(bounds: Bounds): boolean {
 }
 
 function createWindow(): BrowserWindow {
-  const store = new Store(join(app.getPath('userData'), 'pixie.json'))
+  const store = new Store(join(app.getPath('userData'), 'pincers.json'))
   const saved = store.bounds
   // A scaled-up display can be smaller than the default size.
   const { workArea } = screen.getPrimaryDisplay()
@@ -24,7 +28,7 @@ function createWindow(): BrowserWindow {
     minWidth: 560,
     minHeight: 420,
     show: false,
-    title: 'pixie',
+    title: 'Pincers',
     backgroundColor: BACKGROUND,
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: BACKGROUND, symbolColor: '#b4b2ad', height: 36 },
@@ -39,7 +43,7 @@ function createWindow(): BrowserWindow {
   if (saved?.maximized) window.maximize()
   window.once('ready-to-show', () => window.show())
 
-  // The window shows pixie's own page and nothing else.
+  // The window shows Pincers' own page and nothing else.
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event, url) => {
     if (url !== window.webContents.getURL()) event.preventDefault()

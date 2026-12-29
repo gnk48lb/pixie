@@ -13,7 +13,7 @@ const isWeb = (url: string | undefined): url is string => /^https?:\/\//i.test(u
 function WebLink({ href, children }: { href: string; children: ReactNode }) {
   const open = (event: React.MouseEvent) => {
     event.preventDefault()
-    void window.pixie.openExternal(href).catch(reportError)
+    void window.pincers.openExternal(href).catch(reportError)
   }
   return (
     <a href={href} title={href} onClick={open} onAuxClick={(event) => event.preventDefault()} className="text-link underline underline-offset-3">

@@ -1,5 +1,7 @@
-/** pixie's own icons, drawn on an 18px grid. */
+/** Pincers' own icons, drawn on an 18px grid. */
 import type { ReactNode } from 'react'
+import smallCrab from '../../../build/icon-16.svg'
+import crab from '../../../build/icon.svg'
 
 function Icon({ size = 18, width = 1.5, children }: { size?: number; width?: number; children: ReactNode }) {
   return (
@@ -109,12 +111,11 @@ export const SendIcon = () => (
   </Icon>
 )
 
-/** pixie's mark: a lowercase p whose bowl holds a dot. */
+/** The Pincers crab. Pixel art stays sharp only when each art pixel covers a whole number of screen pixels. */
 export function Mark({ size = 18 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
-      <path d="M7 21V5.5M7 8.5a6 5.5 0 1 1 0 7" fill="none" stroke="#ec8a86" strokeWidth="2.6" strokeLinecap="round" />
-      <circle cx="12.6" cy="12" r="1.9" fill="#ec8a86" />
-    </svg>
-  )
+  // Small sizes have their own drawing; the large one turns to mush when shrunk.
+  const art = size <= 24 ? { url: smallCrab, pixels: 16 } : { url: crab, pixels: 32 }
+  const scale = window.devicePixelRatio
+  const side = (Math.max(1, Math.round((size * scale) / art.pixels)) * art.pixels) / scale
+  return <img src={art.url} alt="" style={{ width: side, height: side }} className="shrink-0" />
 }

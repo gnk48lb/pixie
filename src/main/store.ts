@@ -1,4 +1,4 @@
-/** pixie's own data, in its own folder (%APPDATA%\pixie on Windows). Never anything of pi's. */
+/** Pincers' own data, in its own folder (%APPDATA%\pincers on Windows). Never anything of pi's. */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { pathKey } from './pi/trust.ts'
@@ -13,7 +13,7 @@ export interface Bounds {
 
 interface Data {
   recents: string[]
-  /** Answers to pixie's own trust question, by folder. */
+  /** Answers to Pincers' own trust question, by folder. */
   trust: Record<string, boolean>
   bounds?: Bounds
 }

@@ -37,7 +37,7 @@ export function formatAge(ms: number): string {
   return days < 365 ? `${Math.floor(days / 30)}mo` : `${Math.floor(days / 365)}y`
 }
 
-/** pixie shows no money: amounts such as `$0.0004` are taken out of the lines extensions put in the status row. */
+/** Pincers shows no money: amounts such as `$0.0004` are taken out of the lines extensions put in the status row. */
 export function withoutAmounts(text: string): string {
   const stripped = text.replace(/\$\s?\d[\d,]*(\.\d+)?[kKmM]?(?![\w.])/g, '')
   if (stripped === text) return text

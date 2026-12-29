@@ -14,7 +14,7 @@ function piRoot(): string {
 export function launch(): Launch {
   const node = app.isPackaged
     ? join(process.resourcesPath, 'node', process.platform === 'win32' ? 'node.exe' : 'node')
-    : (process.env.PIXIE_NODE ?? 'node')
+    : (process.env.PINCERS_NODE ?? 'node')
   return { node, cli: join(piRoot(), 'dist', 'bundle', 'cli.js') }
 }
 

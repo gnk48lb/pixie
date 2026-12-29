@@ -1,5 +1,5 @@
 // Prints the sessions pi has saved, as JSON. Node runs this in a process of its own (see
-// ../main/sessions.ts), so pixie lists sessions with pi's own code without loading pi into the app.
+// ../main/sessions.ts), so Pincers lists sessions with pi's own code without loading pi into the app.
 import { pathToFileURL } from 'node:url'
 
 const [pi, sessionDir] = process.argv.slice(2)
