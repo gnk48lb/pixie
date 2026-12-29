@@ -28,7 +28,7 @@ export function sessionLister(): { helper: string; pi: string } {
   const helper = app.isPackaged
     ? join(process.resourcesPath, 'list-sessions.mjs')
     : join(app.getAppPath(), 'src', 'helpers', 'list-sessions.mjs')
-  return { helper, pi: join(piRoot(), 'dist', 'index.js') }
+  return { helper, pi: join(piRoot(), 'dist') }
 }
 
 export function piVersion(): string {
