@@ -19,10 +19,10 @@ const screens = new Map<string, Screen>()
 const FONT = "'JetBrains Mono', 'Cascadia Mono', Consolas, 'NSimSun', 'SimSun', monospace"
 
 const theme = {
-  background: '#151515',
+  background: '#1a1a19',
   foreground: '#e9e8e4',
-  cursor: '#e9e8e4',
-  cursorAccent: '#151515',
+  cursor: '#0099ff',
+  cursorAccent: '#1a1a19',
   selectionBackground: '#34537a',
   black: '#2c2c2a',
   red: '#f09a9a',

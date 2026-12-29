@@ -1,10 +1,10 @@
-/** The files that differ from the last commit, beside the conversation. */
+/** The files that differ from the last commit. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangedFile, Changes } from '../../shared/protocol.ts'
 import { reportError, useKept } from '../store.ts'
-import { useDragSize } from '../useDragSize.ts'
 import { DiffRows } from './DiffRows.tsx'
-import { ChevronDown, ChevronRight, CloseIcon, RefreshIcon } from './icons.tsx'
+import { ChevronDown, ChevronRight, RefreshIcon } from './icons.tsx'
+import { PanelCard, panelButton } from './PanelCard.tsx'
 
 /** Files start open until this many lines are showing; a bigger one is opened by hand. */
 const OPEN_FILE = 400
@@ -154,31 +154,27 @@ function Body({ session, changes }: { session: string; changes: Changes | null }
   )
 }
 
-const iconButton = 'flex size-7 items-center justify-center rounded-md hover:bg-hover hover:text-fg'
-
 export function ChangesPanel({ session, revision, onClose }: { session: string; revision: string; onClose: () => void }) {
   const [changes, load] = useChanges(session)
   useRefresh(load, revision)
-  const [width, handle] = useDragSize('changes-width', Math.min(560, Math.max(300, Math.round(innerWidth * 0.4))), 260, 'x')
   const files = changes?.ok ? changes.files : []
   const total = (key: 'additions' | 'deletions') => files.reduce((sum, file) => sum + file[key], 0)
 
   return (
-    <section aria-label="Changes" className="relative flex max-w-[60%] min-w-[220px] flex-col border-l border-[#262625]" style={{ width }}>
-      <div aria-hidden="true" className="absolute inset-y-0 -left-[3px] z-10 w-[6px] cursor-ew-resize" {...handle} />
-      <div className="flex h-9 shrink-0 items-center gap-2 pr-2 pl-4 text-[13px] text-faint">
-        <span className="text-soft">Changes</span>
-        <Counts additions={total('additions')} deletions={total('deletions')} />
-        <button aria-label="Refresh changes" title="Refresh" onClick={load} className={`ml-auto ${iconButton}`}>
+    <PanelCard
+      name="Changes"
+      detail={<Counts additions={total('additions')} deletions={total('deletions')} />}
+      actions={
+        <button aria-label="Refresh changes" title="Refresh" onClick={load} className={panelButton}>
           <RefreshIcon />
         </button>
-        <button aria-label="Close changes" title="Close (Ctrl+Shift+D)" onClick={onClose} className={iconButton}>
-          <CloseIcon />
-        </button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
+      }
+      closeTitle="Close (Ctrl+Shift+D)"
+      onClose={onClose}
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-1">
         <Body session={session} changes={changes} />
       </div>
-    </section>
+    </PanelCard>
   )
 }

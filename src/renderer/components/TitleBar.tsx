@@ -12,18 +12,21 @@ interface ButtonProps {
   label: string
   title?: string
   pressed?: boolean
+  /** Toggles of the side panels light up blue while their panel is open. */
+  panel?: boolean
   onClick: () => void
   children: ReactNode
 }
 
-function IconButton({ label, title = label, pressed, onClick, children }: ButtonProps) {
+function IconButton({ label, title = label, pressed, panel, onClick, children }: ButtonProps) {
+  const lit = panel ? 'bg-[#032042] text-link' : 'bg-[#262625] hover:bg-hover hover:text-fg'
   return (
     <button
       aria-label={label}
       aria-pressed={pressed}
       title={title}
       onClick={onClick}
-      className={`relative flex size-[30px] shrink-0 items-center justify-center rounded-lg hover:bg-hover hover:text-fg ${pressed ? 'bg-[#262625]' : ''}`}
+      className={`relative flex size-[30px] shrink-0 items-center justify-center rounded-lg ${pressed ? lit : 'hover:bg-hover hover:text-fg'}`}
     >
       {children}
     </button>
@@ -81,10 +84,10 @@ export function TitleBar({ view, sidebar, onToggleSidebar, waiting, terminal, on
         </IconButton>
         {view.projectDir && (
           <>
-            <IconButton label="Terminal" title="Terminal (Ctrl+`)" pressed={terminal} onClick={onToggleTerminal}>
+            <IconButton label="Terminal" title="Terminal (Ctrl+`)" pressed={terminal} panel onClick={onToggleTerminal}>
               <TerminalIcon />
             </IconButton>
-            <IconButton label="Changes" title="Changes (Ctrl+Shift+D)" pressed={changes} onClick={onToggleChanges}>
+            <IconButton label="Changes" title="Changes (Ctrl+Shift+D)" pressed={changes} panel onClick={onToggleChanges}>
               <ChangesIcon />
             </IconButton>
           </>

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { StartupInfo } from '../shared/protocol.ts'
 import type { View } from '../shared/view.ts'
-import { ChangesPanel } from './components/ChangesPanel.tsx'
 import { Conversation } from './components/Conversation.tsx'
 import { Footer } from './components/Footer.tsx'
 import { Sidebar } from './components/Sidebar.tsx'
+import { SidePanels } from './components/SidePanels.tsx'
 import { StartScreen } from './components/StartScreen.tsx'
-import { TerminalPanel } from './components/TerminalPanel.tsx'
 import { TitleBar } from './components/TitleBar.tsx'
 import { Toasts } from './components/Toasts.tsx'
 import { useFileDrop, useImages } from './images.ts'
@@ -122,19 +121,26 @@ export function App() {
       />
       <div className="flex min-h-0 flex-1">
         {sidebar && <Sidebar workspace={workspace} piVersion={startup?.piVersion} />}
-        <div className="flex min-w-[300px] flex-1 flex-col">
-          {workspace.active && view.projectDir ? (
-            <Session key={workspace.active} id={workspace.active} view={view} />
-          ) : (
-            <StartScreen startup={startup} opening={workspace.opening} onOpen={(dir) => void openFolder(dir)} />
-          )}
-          {terminal && workspace.active && view.projectDir && (
-            <TerminalPanel key={view.projectDir} session={workspace.active} dir={view.projectDir} onClose={toggleTerminal} />
+        <div className="flex min-w-0 flex-1">
+          <div className="flex min-w-[300px] flex-1 flex-col">
+            {workspace.active && view.projectDir ? (
+              <Session key={workspace.active} id={workspace.active} view={view} />
+            ) : (
+              <StartScreen startup={startup} opening={workspace.opening} onOpen={(dir) => void openFolder(dir)} />
+            )}
+          </div>
+          {(terminal || changes) && workspace.active && view.projectDir && (
+            <SidePanels
+              session={workspace.active}
+              dir={view.projectDir}
+              revision={revisionOf(view)}
+              terminal={terminal}
+              onCloseTerminal={toggleTerminal}
+              changes={changes}
+              onCloseChanges={toggleChanges}
+            />
           )}
         </div>
-        {changes && workspace.active && view.projectDir && (
-          <ChangesPanel key={view.projectDir} session={workspace.active} revision={revisionOf(view)} onClose={toggleChanges} />
-        )}
       </div>
       <Toasts session={workspace.active} toasts={view.toasts} shell={workspace.shell.toasts} />
     </div>
