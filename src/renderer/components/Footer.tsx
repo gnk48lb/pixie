@@ -62,8 +62,8 @@ export function Footer({ view, images }: { view: View; images: Images }) {
     },
     [setText],
   )
-  const stop = () => void window.pixie.stop(session).then(restore, reportError)
-  const clearQueue = () => void window.pixie.clearQueue(session).then(restore, reportError)
+  const stop = () => void window.pincers.stop(session).then(restore, reportError)
+  const clearQueue = () => void window.pincers.clearQueue(session).then(restore, reportError)
 
   return (
     <footer className="shrink-0 px-[14px]">
@@ -75,7 +75,7 @@ export function Footer({ view, images }: { view: View; images: Images }) {
             <span className="min-w-0 flex-1">
               No model is set up yet. Run <code className="font-mono text-accent">pi auth login</code> in a terminal, then restart.
             </span>
-            <button onClick={() => void window.pixie.restart(session).catch(reportError)} className="shrink-0 rounded-[7px] border border-[#45443f] px-2.5 py-0.5 hover:bg-hover">
+            <button onClick={() => void window.pincers.restart(session).catch(reportError)} className="shrink-0 rounded-[7px] border border-[#45443f] px-2.5 py-0.5 hover:bg-hover">
               Restart
             </button>
           </div>

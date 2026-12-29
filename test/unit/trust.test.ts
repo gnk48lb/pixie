@@ -1,4 +1,4 @@
-/** pixie decides when to ask about a folder the way pi does, without pi's file locking. */
+/** Pincers decides when to ask about a folder the way pi does, without pi's file locking. */
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -11,7 +11,7 @@ let root: string
 let home: string
 let agent: string
 beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'pixie-trust-')))
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'pincers-trust-')))
   home = join(root, 'home')
   agent = join(home, '.pi', 'agent')
   mkdirSync(agent, { recursive: true })
@@ -74,9 +74,9 @@ describe('saved answers', () => {
   })
 })
 
-describe('pixie’s own data', () => {
+describe('Pincers’ own data', () => {
   it('remembers recent folders and answers, and survives a broken file', () => {
-    const file = join(root, 'data', 'pixie.json')
+    const file = join(root, 'data', 'pincers.json')
     const store = new Store(file)
     for (let n = 0; n < 10; n++) store.addRecent(join(root, `p${n}`))
     store.addRecent(join(root, 'p5'))

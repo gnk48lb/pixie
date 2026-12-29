@@ -1,14 +1,15 @@
 # 现状（2026-12-29）
 
+- 产品名是 Pincers（2026-12-29 从 pixie 改名，不兼容旧名和旧数据），仓库名仍是 `pixie`。图标是紫色像素螃蟹，改图标见 `scripts/make_icon.py`。
 - 阶段：M1（PR #1）和 M2（PR #2）已合并进 main。M2 在真实的 Windows 机器上试过，可用。
 - 按那次试用改了三处：对话列和字号收到参考图的比例、代码换 JetBrains Mono；底部不显示金额；工具分组默认折叠，不再自动开合。
 - M3（终端、改动面板）在 `m3` 分支上做，还没开 PR。
 - M2 做了：会话侧栏（按文件夹分组、搜索、运行中和等回答的标记）、打开旧会话（完整历史，含压缩前的消息）、多个会话同时开、切模型和思考等级、空闲进程回收。
 - 验证：Linux 上单元、集成、端到端都通过。
-- 安装包在 CI 运行页面的 `pixie-setup` 附件里（保留 14 天），界面截图在 `ci-shots` 分支。
+- 安装包在 CI 运行页面的 `pincers-setup` 附件里（保留 14 天），界面截图在 `ci-shots` 分支。
 - Windows 上写端到端测试注意：传给 Electron 的路径末尾不能带反斜杠（Playwright 的引号处理有问题）。
 - 还没进 main：改动面板、终端（M3）、设置页（以后）。标题菜单（改名、分叉、导出、压缩）还没排进里程碑。界面稿在 `design/`。
 - 已知限制：`settings.json` 里 `sessionDir` 写成相对路径时，侧栏列不出旧会话。
 - 已知限制（pi 的行为）：Windows 上停止或关窗口后，Git Bash 自带的 `sleep` 仍会跑完（进程链在 Git Bash 里断了，pi 的 `taskkill` 够不到）；`node` 起的进程能正常杀掉。CI 上实测。
-- pinew 侧：给 `bash` 加 `description` 参数的事由 pinew 那边做；任务清单工具先不加。pixie 不依赖它们。
+- pinew 侧：给 `bash` 加 `description` 参数的事由 pinew 那边做；任务清单工具先不加。Pincers 不依赖它们。
 - 发布前要补（M4）：代码签名（现在的安装包会被 SmartScreen 拦）、第三方许可证清单、项目名再查一遍。

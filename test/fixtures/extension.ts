@@ -1,4 +1,4 @@
-/** Test extension: exercises the parts of pi's generic UI interface that pixie renders. */
+/** Test extension: exercises the parts of pi's generic UI interface that Pincers renders. */
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
 
 export default function (pi: ExtensionAPI) {

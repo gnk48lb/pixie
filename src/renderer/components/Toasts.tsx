@@ -26,7 +26,7 @@ function Notice({ session, toast }: { session: string | null; toast: Toast }) {
   )
 }
 
-/** The notices of the session on screen and of pixie itself. */
+/** The notices of the session on screen and of Pincers itself. */
 export function Toasts({ session, toasts, shell }: { session: string | null; toasts: Toast[]; shell: Toast[] }) {
   return (
     <div className="pointer-events-none fixed top-12 right-3 z-20 flex w-[min(360px,calc(100vw-24px))] flex-col gap-2">

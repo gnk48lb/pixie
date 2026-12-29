@@ -28,7 +28,7 @@ export function ModelMenu({ info }: { info: SessionInfo }) {
     if (open) return setOpen(false)
     setChoices(null)
     setOpen(true)
-    window.pixie.models(session).then(setChoices, (error) => {
+    window.pincers.models(session).then(setChoices, (error) => {
       setOpen(false)
       reportError(error)
     })
@@ -77,7 +77,7 @@ export function ModelMenu({ info }: { info: SessionInfo }) {
                       <button
                         key={each.id}
                         aria-pressed={current}
-                        onClick={() => choose(window.pixie.setModel(session, each.provider, each.id))}
+                        onClick={() => choose(window.pincers.setModel(session, each.provider, each.id))}
                         className="flex h-[30px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left hover:bg-hover"
                       >
                         <span className="min-w-0 truncate">{each.name}</span>
@@ -100,7 +100,7 @@ export function ModelMenu({ info }: { info: SessionInfo }) {
                 <button
                   key={level}
                   aria-pressed={level === thinkingLevel}
-                  onClick={() => choose(window.pixie.setThinkingLevel(session, level))}
+                  onClick={() => choose(window.pincers.setThinkingLevel(session, level))}
                   className={`h-7 flex-1 rounded-[7px] px-1.5 text-[13px] ${level === thinkingLevel ? 'bg-[#34342f] text-bright' : 'text-muted hover:bg-hover'}`}
                 >
                   {level}

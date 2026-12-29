@@ -1,5 +1,5 @@
 /**
- * Read-only answer to "would pi have to ask about this folder?". In RPC mode pi never asks, so pixie
+ * Read-only answer to "would pi have to ask about this folder?". In RPC mode pi never asks, so Pincers
  * asks instead. It mirrors pi's trust-manager by reading the same files directly: pi's own store takes
  * a lock and creates directories while reading. An integration test compares this with pi's code.
  */

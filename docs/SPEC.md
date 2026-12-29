@@ -1,6 +1,6 @@
-# pixie 规格
+# Pincers 规格
 
-pixie 是 [pi](https://pi.dev) 编程 agent 的 Windows 桌面界面，一个只读配置的纯外壳。
+Pincers 是 [pi](https://pi.dev) 编程 agent 的 Windows 桌面界面，一个只读配置的纯外壳。
 
 ## 目标
 
@@ -14,24 +14,24 @@ pixie 是 [pi](https://pi.dev) 编程 agent 的 Windows 桌面界面，一个只
 
 ## 只认 pi，不绑任何配置包
 
-pixie 只读取 pi 的配置，只用 pi 的通用接口（RPC 协议和扩展界面请求）。不读任何扩展包自己的文件，不为某个扩展做专门的控件或设置。扩展想在 pixie 里露面，走 pi 的标准接口：`/` 命令、弹窗、状态行、widget、工具参数。
+Pincers 只读取 pi 的配置，只用 pi 的通用接口（RPC 协议和扩展界面请求）。不读任何扩展包自己的文件，不为某个扩展做专门的控件或设置。扩展想在 Pincers 里露面，走 pi 的标准接口：`/` 命令、弹窗、状态行、widget、工具参数。
 
 ## 硬规则：只读配置
 
-pixie 自己不写 `%USERPROFILE%\.pi\agent`，也不写项目里的 `.pi\`。
+Pincers 自己不写 `%USERPROFILE%\.pi\agent`，也不写项目里的 `.pi\`。
 
 - 不装扩展、skill、预设，不修改 `settings.json`。
 - 不调用 RPC 的 `set_steering_mode`、`set_follow_up_mode`、`set_auto_compaction`、`set_auto_retry`：实测这四个会写 `settings.json`。
-- pixie 自己的数据（窗口状态、最近的文件夹、信任决定）放 `%APPDATA%\pixie\`。
+- Pincers 自己的数据（窗口状态、最近的文件夹、信任决定）放 `%APPDATA%\pincers\`。
 - 要读 pi 的文件时直接读 JSON，不调用会加锁或建目录的 pi 函数。
 
-pi 进程本身会写一些东西，和在终端里用 pi 一样，pixie 不拦：
+pi 进程本身会写一些东西，和在终端里用 pi 一样，Pincers 不拦：
 
 - 会话记录、`auth.json`、`models-store.json`。
 - 启动时的一次性迁移（实测 1.12.0）：旧格式 `settings.json` 里的 `apiKeys` 挪进 `auth.json`；旧键名的 `keybindings.json` 被改写；`commands\` 改名为 `prompts\`，项目里的 `.pi\commands` 也一样。
 - 用 ChatGPT 账号登录时往 `settings.json` 写设备 ID（看的源码，没实测）。
 
-终端里装的 pi 不要比 pixie 内置的旧，免得读不了迁移后的格式。
+终端里装的 pi 不要比 Pincers 内置的旧，免得读不了迁移后的格式。
 
 自动测试：用带旧格式配置的样本目录跑一遍常用操作，**整个** agent 目录前后比对，只放行上面列出的文件。升级内置 pi 时必须重跑。
 
@@ -47,9 +47,9 @@ pi 进程本身会写一些东西，和在终端里用 pi 一样，pixie 不拦�
 
 ## 架构决定：用 RPC，不嵌 SDK
 
-pixie 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每个打开的会话一个进程。
+Pincers 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每个打开的会话一个进程。
 
-- 界面只依赖 pixie 自己定义的后端接口，不直接依赖 RPC 消息格式，以后换后端不用动界面。
+- 界面只依赖 Pincers 自己定义的后端接口，不直接依赖 RPC 消息格式，以后换后端不用动界面。
 - RPC 的类型从 pi 导入，客户端自己写一层薄的。pi 自带的 `RpcClient` 固定调 PATH 上的 `node`，也处理不了扩展弹窗。
 
 实测对比（pi 1.12.0 加一套扩展，模拟模型，Linux）：
@@ -63,7 +63,7 @@ pixie 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每个�
 
 选 RPC 的理由：扩展不用改就能用，和终端里的 pi 走同一个入口；pi 跑在独立进程里，崩了不带走界面。
 
-代价：只用 `custom()` 画界面的扩展功能在 pixie 里什么都不显示。扩展作者在 RPC 模式下改用 `select` 之类的弹窗就能显示。
+代价：只用 `custom()` 画界面的扩展功能在 Pincers 里什么都不显示。扩展作者在 RPC 模式下改用 `select` 之类的弹窗就能显示。
 
 什么时候改主意：常用的扩展大量依赖 `custom()` 时，换成 SDK。
 
@@ -81,22 +81,22 @@ pixie 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每个�
 | 会话列表 | RPC 没有对应命令，用 pi 导出的 `SessionManager.listAll`（只读），在单独的 Node 进程里跑（`src/helpers/`），不把 pi 装进 Electron 主进程 |
 
 - 扩展界面请求：`select` `confirm` `input` `editor` 必须显示出来并回应（对话底部的卡片，不自动聚焦任何按钮），否则 agent 一直等；`notify` 做提示条；`setStatus` 放底部状态行（文字带 ANSI 颜色码，要处理）；`setWidget` 放输入框上方。
-- 项目信任：RPC 模式不会询问。pi 能自己决定时（存过决定，或设置里是 always / never）照 pi 的；需要问的时候由 pixie 弹窗，按结果传 `--approve` 或 `--no-approve`，决定只记在 pixie 自己的数据里。
+- 项目信任：RPC 模式不会询问。pi 能自己决定时（存过决定，或设置里是 always / never）照 pi 的；需要问的时候由 Pincers 弹窗，按结果传 `--approve` 或 `--no-approve`，决定只记在 Pincers 自己的数据里。
 - 进程：一个空闲 pi 进程约 100 MB。关窗口时先关 stdin，超时再结束进程。意外退出时显示提示和 stderr 末尾，可以接着原会话重启。
-- 多会话：打开的会话各有一个进程，互不打断。不在屏幕上、没在运行、没在等回答的进程，超过 10 分钟没用或超过 3 个就关掉，下次用到时带 `--session` 接着原会话启动。同一个会话文件在 pixie 里只开一个进程。
-- pi 不给会话文件加锁：终端和 pixie 同时开同一个会话会让会话树分叉。
+- 多会话：打开的会话各有一个进程，互不打断。不在屏幕上、没在运行、没在等回答的进程，超过 10 分钟没用或超过 3 个就关掉，下次用到时带 `--session` 接着原会话启动。同一个会话文件在 Pincers 里只开一个进程。
+- pi 不给会话文件加锁：终端和 Pincers 同时开同一个会话会让会话树分叉。
 - 环境：需要 Git Bash（pi 的 `bash` 工具要用）。
 - 没配置过模型的新用户：在内置终端里跑 `pi auth login`（靠后的里程碑）。
 
 ## 界面
 
-参照 Claude 桌面版的布局和交互：深色、自绘标题栏、居中对话列、工具调用分组折叠、底部输入框加状态行。图标、字体（Segoe UI / 微软雅黑；代码用打包的 JetBrains Mono，代码里的中文用系统的新宋体）、配色用 pixie 自己的，不用 Anthropic 的标志、名称和字体。界面文字先用英文。
+参照 Claude 桌面版的布局和交互：深色、自绘标题栏、居中对话列、工具调用分组折叠、底部输入框加状态行。图标、字体（Segoe UI / 微软雅黑；代码用打包的 JetBrains Mono，代码里的中文用系统的新宋体）、配色用 Pincers 自己的，不用 Anthropic 的标志、名称和字体。界面文字先用英文。
 
 - 工具调用行的标题：参数里有 `description` 就显示它（扩展可以给工具加这个可选参数），没有就显示命令或文件路径。pi 自带工具没有这个字段。
-- 分组标题（如 `Read 2 files, ran 3 commands`）由 pixie 按调用类型统计。
+- 分组标题（如 `Read 2 files, ran 3 commands`）由 Pincers 按调用类型统计。
 - 分组默认折叠，只有点击才开合，不随运行状态自动变；点开过的保持打开，切走再回来也一样。折叠时标题旁仍显示 `Waiting for your answer`。
 - 尺寸：正文 15px，代码 12px，对话列和输入框最宽 768px（窗口宽 960 时占八成）。
-- 不显示金额：pixie 自己不显示花费，扩展状态行里的 `$数字` 也去掉。
+- 不显示金额：Pincers 自己不显示花费，扩展状态行里的 `$数字` 也去掉。
 - 运行中：分组标题是点状动画加 `Running a command` 和已用时间；正在跑的那一行，文字从左到右扫光。
 - 任务清单：对话流里的一张卡片。任何 widget 只要每行都以 `☐` 或 `☑` 开头就这么画（pi 官方示例 plan-mode 用的就是这个格式）。做完是实心对勾，进行中是转圈，待做是虚线圈；清单只分做完和没做完，agent 运行时把第一个没做完的项画成进行中。pi 自带工具里没有任务清单。
 - 生成中指示：点状动画加 token 数，拿不到实时用量时按收到的文字估算。
@@ -116,7 +116,7 @@ Electron + React + TypeScript + Vite + Tailwind CSS。构建用 electron-vite，
 ## 测试
 
 - 单元测试：JSONL 分帧、事件翻译、界面状态、信任判断。
-- 集成测试：内置 pi 加 pixie 自己的模拟模型（`test/mock-model.ts`），不需要任何密钥。
+- 集成测试：内置 pi 加 Pincers 自己的模拟模型（`test/mock-model.ts`），不需要任何密钥。
 - 端到端：Playwright 驱动 Electron。
 - Windows CI（GitHub Actions）：以上全部，加上打安装包、从带中文的路径启动打包后的程序。CI 把界面截图（只有模拟数据）推到 `ci-shots` 分支，每次覆盖。
 

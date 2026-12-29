@@ -1,5 +1,5 @@
 /**
- * pixie's own backend interface. The UI knows these types only; how they are produced from pi's RPC
+ * Pincers' own backend interface. The UI knows these types only; how they are produced from pi's RPC
  * records lives in src/main/pi, so the backend can be replaced without touching the UI.
  */
 
@@ -132,8 +132,8 @@ export type OpenResult = { ok: true; session: string; dir: string } | { ok: fals
 
 export type SendMode = 'steer' | 'followUp'
 
-/** What the preload script exposes as `window.pixie`. Every call names one operation; nothing forwards raw RPC. */
-export interface PixieApi {
+/** What the preload script exposes as `window.pincers`. Every call names one operation; nothing forwards raw RPC. */
+export interface PincersApi {
   startup(): Promise<StartupInfo>
   pickFolder(): Promise<string | null>
   /** Starts a new session in the folder. */

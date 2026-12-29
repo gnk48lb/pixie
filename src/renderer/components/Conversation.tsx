@@ -64,7 +64,7 @@ function ExitCard({ code, stderr }: { code: number | null; stderr: string }) {
         <pre className="code mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-muted [overflow-wrap:anywhere]">{stderr.trim()}</pre>
       )}
       <button
-        onClick={() => void window.pixie.restart(session).catch(reportError)}
+        onClick={() => void window.pincers.restart(session).catch(reportError)}
         className="mt-3 h-[34px] rounded-[9px] bg-fg px-3.5 text-[14px] font-semibold text-bg"
       >
         Restart

@@ -1,7 +1,7 @@
-import type { PixieApi } from '../shared/protocol.ts'
+import type { PincersApi } from '../shared/protocol.ts'
 
 declare global {
   interface Window {
-    pixie: PixieApi
+    pincers: PincersApi
   }
 }

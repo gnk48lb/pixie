@@ -161,7 +161,7 @@ describe('extension dialogs', () => {
       await sent
       await run.until((view) => toasts(view).includes(toast))
     }
-    await answer('/ask-input', { value: 'feature/pixie' }, 'input: feature/pixie')
+    await answer('/ask-input', { value: 'feature/pincers' }, 'input: feature/pincers')
     await answer('/ask-confirm', { confirmed: true }, 'confirmed: true')
     await answer('/ask-editor', { cancelled: true }, 'editor: (cancelled)')
     expect(box.model.requests).toEqual([])

@@ -2,7 +2,7 @@
  * The whole app: Electron, the built page, the bundled pi and the mock model. All content is made up;
  * the screenshots are published by CI.
  *
- * Set PIXIE_E2E_APP to the path of a packaged pixie executable to run the same tests against it.
+ * Set PINCERS_E2E_APP to the path of a packaged Pincers executable to run the same tests against it.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -44,13 +44,13 @@ test.beforeEach(async () => {
   await launch()
 })
 
-/** Starts pixie. Its data folder stays the same within a test, as it does for someone who reopens it. */
+/** Starts Pincers. Its data folder stays the same within a test, as it does for someone who reopens it. */
 async function launch(): Promise<void> {
-  const packaged = process.env.PIXIE_E2E_APP
+  const packaged = process.env.PINCERS_E2E_APP
   const flags = [`--user-data-dir=${join(box.root, 'user-data')}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])]
   app = await _electron.launch({
     ...(packaged ? { executablePath: packaged, args: flags } : { args: [repo, ...flags] }),
-    env: { ...(box.env as Record<string, string>), PIXIE_NODE: process.execPath },
+    env: { ...(box.env as Record<string, string>), PINCERS_NODE: process.execPath },
     // Shorter than the test timeout, so a failed start reports what Electron printed.
     timeout: 60_000,
   })
@@ -305,7 +305,7 @@ test('keeps sessions running side by side, and asks before closing on one', asyn
 
   // A run that is not on screen still counts.
   await closeWindow()
-  await expect.poll(asked).toEqual(['Close pixie?'])
+  await expect.poll(asked).toEqual(['Close Pincers?'])
   await first.click()
   await expect(running).toBeVisible()
 
