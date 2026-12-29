@@ -1,4 +1,4 @@
-import { formatCount } from '../../shared/format.ts'
+import { formatCount, withoutAmounts } from '../../shared/format.ts'
 import type { View } from '../../shared/view.ts'
 import { ModelMenu } from './ModelMenu.tsx'
 
@@ -31,17 +31,19 @@ function ContextRing({ tokens, window: size, percent }: { tokens: number | null;
 export function StatusRow({ view }: { view: View }) {
   const { info, statuses } = view
   const used = info?.tokens && info.tokens.input + info.tokens.output > 0 ? info.tokens : null
-  const cost = info?.costUsd ? `$${info.costUsd.toFixed(info.costUsd < 1 ? 4 : 2)}` : null
+  const lines = Object.entries(statuses)
+    .map(([key, text]) => [key, withoutAmounts(text)] as const)
+    .filter(([, text]) => text)
   return (
-    <div className="flex h-[53px] items-center gap-4 pr-[17px] pl-[19px] text-[14.5px] whitespace-nowrap text-soft">
-      {Object.entries(statuses).map(([key, text]) => (
+    <div className="flex h-[46px] items-center gap-4 pr-[17px] pl-[19px] text-[14px] whitespace-nowrap text-soft">
+      {lines.map(([key, text]) => (
         <span key={key} title={text} className="max-w-60 shrink-0 truncate">
           {text}
         </span>
       ))}
       {used && (
-        <span className="min-w-0 truncate text-[13.5px] text-faint">
-          {[cost, `${formatCount(used.input)} in`, `${formatCount(used.output)} out`].filter(Boolean).join(' · ')}
+        <span className="min-w-0 truncate text-[13px] text-faint">
+          {formatCount(used.input)} in · {formatCount(used.output)} out
         </span>
       )}
       <span className="ml-auto flex min-w-0 shrink-0">

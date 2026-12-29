@@ -15,7 +15,7 @@ function IconButton({ label, pressed, onClick, children }: { label: string; pres
       aria-pressed={pressed}
       title={label}
       onClick={onClick}
-      className={`relative flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-hover hover:text-fg ${pressed ? 'bg-[#262625]' : ''}`}
+      className={`relative flex size-[30px] shrink-0 items-center justify-center rounded-lg hover:bg-hover hover:text-fg ${pressed ? 'bg-[#262625]' : ''}`}
     >
       {children}
     </button>
@@ -33,7 +33,7 @@ interface Props {
 export function TitleBar({ view, sidebar, onToggleSidebar, waiting }: Props) {
   return (
     <header
-      className="titlebar flex h-[42px] shrink-0 items-center pl-[15px] text-[#b4b2ad]"
+      className="titlebar flex h-[36px] shrink-0 items-center pl-[15px] text-[#b4b2ad]"
       style={{
         // Keeps clear of the window buttons the system draws over this bar.
         paddingRight: 'calc(100vw - env(titlebar-area-width, 100vw) + 6px)',
