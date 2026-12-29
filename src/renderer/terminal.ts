@@ -16,7 +16,8 @@ export interface Screen {
 
 const screens = new Map<string, Screen>()
 
-const FONT = "'JetBrains Mono', 'Cascadia Mono', Consolas, 'NSimSun', 'SimSun', monospace"
+/** The app's monospace fonts, which are listed in styles.css. */
+const fontFamily = (): string => getComputedStyle(document.documentElement).getPropertyValue('--font-mono')
 
 const theme = {
   background: '#1a1a19',
@@ -46,7 +47,7 @@ function screen(id: string): Screen {
   const known = screens.get(id)
   if (known) return known
   const xterm = new Terminal({
-    fontFamily: FONT,
+    fontFamily: fontFamily(),
     fontSize: 12,
     cursorBlink: true,
     scrollback: 5000,
@@ -99,7 +100,7 @@ window.pincers.onTerminal(({ id, data, exit }) => {
  * after it started redraws its prompt and leaves a piece of the old one behind.
  */
 function sizeFor(container: HTMLElement): { cols: number; rows: number } {
-  const probe = new Terminal({ fontFamily: FONT, fontSize: 12 })
+  const probe = new Terminal({ fontFamily: fontFamily(), fontSize: 12 })
   const fit = new FitAddon()
   probe.loadAddon(fit)
   const element = container.appendChild(document.createElement('div'))
@@ -113,9 +114,6 @@ function sizeFor(container: HTMLElement): { cols: number; rows: number } {
 
 /** Puts the shell of the session's folder into `container`, starting one when there is none. */
 export async function attach(session: string, container: HTMLElement, signal: AbortSignal): Promise<Screen | null> {
-  // xterm measures a character once, so the bundled font has to be there before it does.
-  await Promise.all([document.fonts.load('12px "JetBrains Mono"'), document.fonts.load('bold 12px "JetBrains Mono"')])
-  if (signal.aborted) return null
   const { cols, rows } = sizeFor(container)
   const { id, conptyBuild } = await window.pincers.openTerminal(session, cols, rows)
   if (signal.aborted) return null
