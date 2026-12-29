@@ -8,6 +8,7 @@ import { dataUrl } from '../images.ts'
 import { useKept, useSession } from '../store.ts'
 import { useNow } from '../useNow.ts'
 import { Highlighted } from './CodeBlock.tsx'
+import { DiffRows } from './DiffRows.tsx'
 import { ChevronDown, ChevronRight } from './icons.tsx'
 import { SpinningDots } from './Indicator.tsx'
 
@@ -143,18 +144,7 @@ function Diff({ diff }: { diff: string }) {
   return (
     <div className="code mx-2 mb-2 max-h-[320px] overflow-auto rounded-[10px] border border-[#2f2f2d] py-1.5 leading-[18px]">
       <div className="w-max min-w-full">
-        {parseDiff(diff).map((line, at) => (
-          <div
-            key={at}
-            className={`flex gap-3 px-3 ${
-              line.kind === 'add' ? 'bg-[#16301d] text-[#ade096]' : line.kind === 'remove' ? 'bg-[#35191b] text-[#f2aaa7]' : 'text-soft'
-            }`}
-          >
-            <span className="w-8 shrink-0 text-right text-faint select-none">{line.number}</span>
-            <span className="w-2 shrink-0 select-none">{line.kind === 'add' ? '+' : line.kind === 'remove' ? '−' : ''}</span>
-            <span className="whitespace-pre">{line.text}</span>
-          </div>
-        ))}
+        <DiffRows lines={parseDiff(diff)} />
       </div>
     </div>
   )

@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { StartupInfo } from '../shared/protocol.ts'
 import type { View } from '../shared/view.ts'
 import { Conversation } from './components/Conversation.tsx'
 import { Footer } from './components/Footer.tsx'
 import { Sidebar } from './components/Sidebar.tsx'
+import { SidePanels } from './components/SidePanels.tsx'
 import { StartScreen } from './components/StartScreen.tsx'
 import { TitleBar } from './components/TitleBar.tsx'
 import { Toasts } from './components/Toasts.tsx'
 import { useFileDrop, useImages } from './images.ts'
-import { activeView, openFolder, refreshSaved, reportError, SessionContext, useWorkspace } from './store.ts'
+import { activeView, focusComposer, openFolder, refreshSaved, reportError, SessionContext, useWorkspace } from './store.ts'
 
 function Session({ id, view }: { id: string; view: View }) {
   const images = useImages(id)
@@ -53,11 +54,50 @@ function useSidebar(): [boolean, () => void] {
   return [open, toggle]
 }
 
+/** Ctrl+` for the terminal, Ctrl+Shift+D for the changes. Captured first, so they work while typing. */
+function useShortcuts(toggleTerminal: () => void, toggleChanges: () => void) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.ctrlKey || event.altKey || event.metaKey) return
+      if (event.code === 'Backquote') toggleTerminal()
+      else if (event.shiftKey && event.code === 'KeyD') toggleChanges()
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [toggleTerminal, toggleChanges])
+}
+
+/** Changes when a tool call settles or a run ends: the moments files are likely to have changed. */
+function revisionOf(view: View): string {
+  const settled = Object.values(view.tools).filter((tool) => tool.status !== 'pending' && tool.status !== 'running')
+  return `${settled.length}:${view.running}`
+}
+
+/** Closing a panel from the keyboard must not leave the focus nowhere. */
+function keepFocus(): void {
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body) focusComposer()
+  })
+}
+
 export function App() {
   const workspace = useWorkspace()
   const view = activeView(workspace)
   const [startup, setStartup] = useState<StartupInfo | null>(null)
   const [sidebar, toggleSidebar] = useSidebar()
+  const [terminal, setTerminal] = useState(false)
+  const [changes, setChanges] = useState(false)
+  const toggleTerminal = useCallback(() => {
+    setTerminal((open) => !open)
+    keepFocus()
+  }, [])
+  const toggleChanges = useCallback(() => {
+    setChanges((open) => !open)
+    keepFocus()
+  }, [])
+  useShortcuts(toggleTerminal, toggleChanges)
   const waiting = !sidebar && [...workspace.views].some(([id, each]) => id !== workspace.active && each.dialogs.length > 0)
 
   useEffect(() => {
@@ -69,14 +109,36 @@ export function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <TitleBar view={view} sidebar={sidebar} onToggleSidebar={toggleSidebar} waiting={waiting} />
+      <TitleBar
+        view={view}
+        sidebar={sidebar}
+        onToggleSidebar={toggleSidebar}
+        waiting={waiting}
+        terminal={terminal}
+        onToggleTerminal={toggleTerminal}
+        changes={changes}
+        onToggleChanges={toggleChanges}
+      />
       <div className="flex min-h-0 flex-1">
         {sidebar && <Sidebar workspace={workspace} piVersion={startup?.piVersion} />}
-        <div className="flex min-w-0 flex-1 flex-col">
-          {workspace.active && view.projectDir ? (
-            <Session key={workspace.active} id={workspace.active} view={view} />
-          ) : (
-            <StartScreen startup={startup} opening={workspace.opening} onOpen={(dir) => void openFolder(dir)} />
+        <div className="flex min-w-0 flex-1">
+          <div className="flex min-w-[300px] flex-1 flex-col">
+            {workspace.active && view.projectDir ? (
+              <Session key={workspace.active} id={workspace.active} view={view} />
+            ) : (
+              <StartScreen startup={startup} opening={workspace.opening} onOpen={(dir) => void openFolder(dir)} />
+            )}
+          </div>
+          {(terminal || changes) && workspace.active && view.projectDir && (
+            <SidePanels
+              session={workspace.active}
+              dir={view.projectDir}
+              revision={revisionOf(view)}
+              terminal={terminal}
+              onCloseTerminal={toggleTerminal}
+              changes={changes}
+              onCloseChanges={toggleChanges}
+            />
           )}
         </div>
       </div>

@@ -85,6 +85,8 @@ Pincers 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每�
 - 进程：一个空闲 pi 进程约 100 MB。关窗口时先关 stdin，超时再结束进程。意外退出时显示提示和 stderr 末尾，可以接着原会话重启。
 - 多会话：打开的会话各有一个进程，互不打断。不在屏幕上、没在运行、没在等回答的进程，超过 10 分钟没用或超过 3 个就关掉，下次用到时带 `--session` 接着原会话启动。同一个会话文件在 Pincers 里只开一个进程。
 - pi 不给会话文件加锁：终端和 Pincers 同时开同一个会话会让会话树分叉。
+- 内置终端：界面能往用户的 shell 里打字，这是终端本来的用处，但也意味着渲染进程一旦被攻破就能执行命令，上面关于渲染的几条更要守住。shell 在项目文件夹里启动，内置的 `pi` 接在 `PATH` 末尾（用户自己装的优先），关窗口时结束。
+- 改动面板：用用户装的 git 读，不写仓库（连 index 也不刷新）。仓库自带配置能让 git 执行的东西全部关掉：fsmonitor、hooks、过滤器、textconv、外部 diff、进子模块、按需拉取。用户全局配置里的过滤器（如 git-lfs）照常。
 - 环境：需要 Git Bash（pi 的 `bash` 工具要用）。
 - 没配置过模型的新用户：在内置终端里跑 `pi auth login`（靠后的里程碑）。
 
@@ -103,10 +105,13 @@ Pincers 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每�
 - 切换会话、换文件夹、新建会话都不打断别的会话。关窗口时还有会话在运行或压缩上下文，要先确认，默认继续运行。
 - 输入框：回车发送，Shift+回车换行；运行中回车是插话，Alt+回车排队；中文输入法组词时的回车不发送；可以粘贴和拖入图片。
 - 系统开了“减少动画”时，以上动画都停掉。
+- 终端和改动面板是右侧的卡片，两个都开时改动在上、终端在下，左边缘可拖宽；打开时标题栏按钮是蓝底。快捷键 Ctrl+`（终端）、Ctrl+Shift+D（改动）。
+- 终端：每个项目文件夹一个，Windows 上用 PowerShell 7，没装就用系统自带的。收起面板不结束 shell。
+- 改动面板：列出和上次提交的差异（含未跟踪文件），工具调用结束、终端输出停下、窗口重新拿到焦点时自动刷新。
 
 ## 技术栈
 
-Electron + React + TypeScript + Vite + Tailwind CSS。构建用 electron-vite，打包用 electron-builder，Markdown 用 react-markdown + Shiki。SQLite、node-pty、原生插件到用得上的里程碑再引入。
+Electron + React + TypeScript + Vite + Tailwind CSS。构建用 electron-vite，打包用 electron-builder，Markdown 用 react-markdown + Shiki。终端用 xterm.js 和 node-pty。SQLite 和原生插件到用得上时再引入。
 
 - 安装包内置固定版本的 pi（当前 1.12.0）和单独的 `node.exe`（Node 24）。不用 Electron 自带的 Node：`utilityProcess` 接不了 stdin；`ELECTRON_RUN_AS_NODE` 会传进 agent 跑的命令里，清掉它又会让扩展起的 pi 子进程出错。
 - pi 放在 asar 外面，外部的 Node 读不了 asar。

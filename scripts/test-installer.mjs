@@ -24,6 +24,8 @@ for (const file of [
   'resources/node/node.exe',
   'resources/node/LICENSE',
   'resources/list-sessions.mjs',
+  'resources/bin/pi.cmd',
+  'resources/app.asar.unpacked/node_modules/node-pty/prebuilds/win32-x64/conpty.node',
   'resources/app.asar.unpacked/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js',
 ]) {
   if (!existsSync(join(target, file))) throw new Error(`Missing after install: ${file}`)

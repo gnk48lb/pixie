@@ -1,8 +1,18 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { PincersApi, SessionBatch } from '../shared/protocol.ts'
+import type { PincersApi, SessionBatch, TerminalEvent } from '../shared/protocol.ts'
 
-const call = (name: Exclude<keyof PincersApi, 'onEvents'>) => (...args: unknown[]) =>
+const call = (name: Exclude<keyof PincersApi, 'onEvents' | 'onTerminal'>) => (...args: unknown[]) =>
   ipcRenderer.invoke(`pincers:${name}`, ...args) as Promise<never>
+
+const listen =
+  <T>(channel: string) =>
+  (listener: (value: T) => void) => {
+    const handler = (_event: IpcRendererEvent, value: T) => listener(value)
+    ipcRenderer.on(channel, handler)
+    return () => {
+      ipcRenderer.removeListener(channel, handler)
+    }
+  }
 
 const api: PincersApi = {
   startup: call('startup'),
@@ -20,12 +30,13 @@ const api: PincersApi = {
   models: call('models'),
   setModel: call('setModel'),
   setThinkingLevel: call('setThinkingLevel'),
+  openTerminal: call('openTerminal'),
+  writeTerminal: call('writeTerminal'),
+  resizeTerminal: call('resizeTerminal'),
+  changes: call('changes'),
   openExternal: call('openExternal'),
-  onEvents(listener) {
-    const handler = (_event: IpcRendererEvent, batches: SessionBatch[]) => listener(batches)
-    ipcRenderer.on('pincers:events', handler)
-    return () => ipcRenderer.removeListener('pincers:events', handler)
-  },
+  onEvents: listen<SessionBatch[]>('pincers:events'),
+  onTerminal: listen<TerminalEvent>('pincers:terminal'),
 }
 
 contextBridge.exposeInMainWorld('pincers', api)

@@ -49,6 +49,24 @@ export const SearchIcon = () => (
   </Icon>
 )
 
+export const TerminalIcon = () => (
+  <Icon>
+    <path d="M3.5 5 7.5 9l-4 4M9.5 13h5" />
+  </Icon>
+)
+
+export const ChangesIcon = () => (
+  <Icon>
+    <path d="M9 3v7M5.5 6.5h7M5.5 14h7" />
+  </Icon>
+)
+
+export const RefreshIcon = () => (
+  <Icon size={15}>
+    <path d="M14.5 9a5.5 5.5 0 1 1-1.6-3.9M14.5 2.5v3h-3" />
+  </Icon>
+)
+
 export const PlusIcon = () => (
   <Icon>
     <path d="M9 3.5v11M3.5 9h11" />

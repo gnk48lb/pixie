@@ -1,0 +1,1 @@
+@"%PINCERS_NODE_EXE%" "%PINCERS_PI_CLI%" %*

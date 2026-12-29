@@ -3,19 +3,30 @@ import { folderName } from '../../shared/format.ts'
 import { firstMessage } from '../../shared/sidebar.ts'
 import type { View } from '../../shared/view.ts'
 import { newSession, openFolder } from '../store.ts'
-import { FolderIcon, Mark, NewSessionIcon, SidebarIcon } from './icons.tsx'
+import { ChangesIcon, FolderIcon, Mark, NewSessionIcon, SidebarIcon, TerminalIcon } from './icons.tsx'
 
 /** The width of the session list, which the bar's left end lines up with. */
 export const SIDEBAR_WIDTH = 268
 
-function IconButton({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
+interface ButtonProps {
+  label: string
+  title?: string
+  pressed?: boolean
+  /** Toggles of the side panels light up blue while their panel is open. */
+  panel?: boolean
+  onClick: () => void
+  children: ReactNode
+}
+
+function IconButton({ label, title = label, pressed, panel, onClick, children }: ButtonProps) {
+  const lit = panel ? 'bg-[#032042] text-link' : 'bg-[#262625] hover:bg-hover hover:text-fg'
   return (
     <button
       aria-label={label}
       aria-pressed={pressed}
-      title={label}
+      title={title}
       onClick={onClick}
-      className={`relative flex size-[30px] shrink-0 items-center justify-center rounded-lg hover:bg-hover hover:text-fg ${pressed ? 'bg-[#262625]' : ''}`}
+      className={`relative flex size-[30px] shrink-0 items-center justify-center rounded-lg ${pressed ? lit : 'hover:bg-hover hover:text-fg'}`}
     >
       {children}
     </button>
@@ -28,9 +39,13 @@ interface Props {
   onToggleSidebar: () => void
   /** A session that is neither on screen nor in a visible list has a question open. */
   waiting: boolean
+  terminal: boolean
+  onToggleTerminal: () => void
+  changes: boolean
+  onToggleChanges: () => void
 }
 
-export function TitleBar({ view, sidebar, onToggleSidebar, waiting }: Props) {
+export function TitleBar({ view, sidebar, onToggleSidebar, waiting, terminal, onToggleTerminal, changes, onToggleChanges }: Props) {
   return (
     <header
       className="titlebar flex h-[36px] shrink-0 items-center pl-[15px] text-[#b4b2ad]"
@@ -67,6 +82,16 @@ export function TitleBar({ view, sidebar, onToggleSidebar, waiting }: Props) {
         <IconButton label="Open folder" onClick={() => void openFolder()}>
           <FolderIcon />
         </IconButton>
+        {view.projectDir && (
+          <>
+            <IconButton label="Terminal" title="Terminal (Ctrl+`)" pressed={terminal} panel onClick={onToggleTerminal}>
+              <TerminalIcon />
+            </IconButton>
+            <IconButton label="Changes" title="Changes (Ctrl+Shift+D)" pressed={changes} panel onClick={onToggleChanges}>
+              <ChangesIcon />
+            </IconButton>
+          </>
+        )}
       </div>
     </header>
   )

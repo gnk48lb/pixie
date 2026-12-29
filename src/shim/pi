@@ -1,0 +1,3 @@
+#!/bin/sh
+# The pi that comes with Pincers, for its built-in terminal.
+exec "$PINCERS_NODE_EXE" "$PINCERS_PI_CLI" "$@"

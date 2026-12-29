@@ -11,13 +11,16 @@ import type {
   SessionBatch,
   SessionEvent,
   StartupInfo,
+  TerminalEvent,
 } from '../shared/protocol.ts'
+import { readChanges } from './git.ts'
 import { SessionHub } from './hub.ts'
-import { checkNode, launch, piVersion, sessionLister } from './launch.ts'
+import { checkNode, launch, piVersion, sessionLister, shimDir } from './launch.ts'
 import { piEnv } from './pi/env.ts'
 import { needsTrustQuestion, pathKey } from './pi/trust.ts'
 import { listSavedSessions } from './sessions.ts'
 import type { Store } from './store.ts'
+import { Terminals } from './terminals.ts'
 
 const MAX_TEXT = 2_000_000
 const MAX_IMAGES = 20
@@ -26,13 +29,26 @@ const IMAGE_TYPE = /^image\/(png|jpeg|gif|webp)$/
 const THINKING_LEVELS = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
 type Handlers = {
-  [Name in Exclude<keyof PincersApi, 'onEvents'>]: (
+  [Name in Exclude<keyof PincersApi, 'onEvents' | 'onTerminal'>]: (
     ...args: Parameters<PincersApi[Name]>
   ) => ReturnType<PincersApi[Name]>
 }
 
+/** A terminal's width or height in characters, as the renderer measured it. */
+function size(value: number): number {
+  if (!Number.isInteger(value) || value < 1 || value > 1000) throw new Error('Unusable terminal size')
+  return value
+}
+
 export class Controller {
   private hub = new SessionHub({ launch, env: piEnv, emit: (session, events) => this.emit(session, events) })
+  private terminals = new Terminals({
+    launch,
+    shimDir,
+    env: piEnv,
+    output: (id, data) => this.sendTerminal({ id, data }),
+    exit: (id, exit) => this.sendTerminal({ id, exit }),
+  })
   /** Folders the user picked or opened before; the renderer cannot start pi anywhere else. */
   private allowed = new Set<string>()
   /** The sessions last listed, by file. Only these can be opened. */
@@ -73,6 +89,12 @@ export class Controller {
         if (!THINKING_LEVELS.has(level)) throw new Error('Unknown thinking level')
         await this.hub.setThinkingLevel(session, level)
       },
+      openTerminal: async (session, cols, rows) => this.terminals.open(this.hub.dirOf(session), size(cols), size(rows)),
+      writeTerminal: async (id, data) => {
+        if (typeof data === 'string' && data.length <= MAX_TEXT) this.terminals.write(id, data)
+      },
+      resizeTerminal: async (id, cols, rows) => this.terminals.resize(id, size(cols), size(rows)),
+      changes: async (session) => readChanges(this.hub.dirOf(session), piEnv()),
       openExternal: (url) => this.openExternal(url),
     }
     for (const [name, handler] of Object.entries(handlers)) {
@@ -113,8 +135,8 @@ export class Controller {
     }
   }
 
-  close(): Promise<void> {
-    return this.hub.closeAll()
+  async close(): Promise<void> {
+    await Promise.all([this.hub.closeAll(), this.terminals.closeAll()])
   }
 
   private async startup(): Promise<StartupInfo> {
@@ -226,6 +248,10 @@ export class Controller {
   private async openExternal(url: string): Promise<void> {
     const parsed = URL.canParse(url) ? new URL(url) : null
     if (parsed?.protocol === 'http:' || parsed?.protocol === 'https:') await shell.openExternal(parsed.href)
+  }
+
+  private sendTerminal(event: TerminalEvent): void {
+    if (!this.window.isDestroyed()) this.window.webContents.send('pincers:terminal', event)
   }
 
   private emit(session: string, events: SessionEvent[]): void {
