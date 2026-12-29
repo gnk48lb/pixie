@@ -94,11 +94,30 @@ window.pincers.onTerminal(({ id, data, exit }) => {
   }
 })
 
+/**
+ * How many columns and rows fit into `container`. A shell is started at that size: one resized just
+ * after it started redraws its prompt and leaves a piece of the old one behind.
+ */
+function sizeFor(container: HTMLElement): { cols: number; rows: number } {
+  const probe = new Terminal({ fontFamily: FONT, fontSize: 12 })
+  const fit = new FitAddon()
+  probe.loadAddon(fit)
+  const element = container.appendChild(document.createElement('div'))
+  element.className = 'size-full'
+  probe.open(element)
+  const size = fit.proposeDimensions()
+  probe.dispose()
+  element.remove()
+  return size?.cols && size.rows ? size : { cols: 80, rows: 24 }
+}
+
 /** Puts the shell of the session's folder into `container`, starting one when there is none. */
 export async function attach(session: string, container: HTMLElement, signal: AbortSignal): Promise<Screen | null> {
   // xterm measures a character once, so the bundled font has to be there before it does.
   await Promise.all([document.fonts.load('12px "JetBrains Mono"'), document.fonts.load('bold 12px "JetBrains Mono"')])
-  const { id, conptyBuild } = await window.pincers.openTerminal(session, 80, 24)
+  if (signal.aborted) return null
+  const { cols, rows } = sizeFor(container)
+  const { id, conptyBuild } = await window.pincers.openTerminal(session, cols, rows)
   if (signal.aborted) return null
   const target = screen(id)
   target.session = session

@@ -4,6 +4,7 @@
  *
  * Set PINCERS_E2E_APP to the path of a packaged Pincers executable to run the same tests against it.
  */
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -374,4 +375,53 @@ test('asks before trusting a folder that brings its own pi files', async () => {
   await answer(1)
   await openProject()
   await expect(message()).toBeVisible()
+})
+
+test('shows what changed and runs a terminal in the project folder', async () => {
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=Sample', '-c', 'user.email=sample@example.com', ...args], { cwd: box.project, env: box.env })
+  git('init', '--quiet')
+  git('add', '--all')
+  git('commit', '--quiet', '--message', 'Start')
+  await openProject()
+
+  await page.keyboard.press('Control+Shift+KeyD')
+  const changes = page.getByRole('region', { name: 'Changes' })
+  await expect(changes).toContainText('No changes since the last commit.')
+  box.model.queue(
+    {
+      tools: [
+        { name: 'edit', args: { path: 'src/export.py', edits: [{ oldText: 'encoding="utf-8"', newText: 'encoding="utf-8-sig", newline=""' }] } },
+        { name: 'write', args: { path: 'docs/说明.md', content: '# 说明\n\n导出的 CSV 带 BOM。\n' } },
+      ],
+    },
+    { text: '改好了。' },
+  )
+  await say('把导出编码改成带 BOM 的，再写一段说明。')
+  await expect(changes).toContainText('说明.md')
+  await expect(changes).toContainText('with open(out, "w", encoding="utf-8-sig", newline="") as f:')
+
+  await page.keyboard.press('Control+Backquote')
+  const terminal = page.getByRole('region', { name: 'Terminal' })
+  const screen = terminal.locator('.xterm-rows')
+  // Both shells show the folder's name in their prompt.
+  await expect(screen).toContainText('notes', { timeout: 30_000 })
+  await shot('9-changes-and-terminal')
+  // The pi on the terminal's PATH is the one that comes with the app.
+  await page.keyboard.type('pi --version')
+  await page.keyboard.press('Enter')
+  await expect(screen).toContainText('1.12.0', { timeout: 40_000 })
+
+  // A commit typed into the terminal shows up in the changes by itself.
+  await page.keyboard.type('git add --all; git -c user.name=Sample -c user.email=sample@example.com commit --quiet --message Export')
+  await page.keyboard.press('Enter')
+  await expect(changes).toContainText('No changes since the last commit.', { timeout: 30_000 })
+
+  // Putting the panel away keeps the shell and what it printed.
+  await page.getByRole('button', { name: 'Close terminal' }).click()
+  await expect(terminal).toHaveCount(0)
+  await page.getByRole('button', { name: 'Terminal', exact: true }).click()
+  await expect(screen).toContainText('1.12.0')
+  await page.getByRole('button', { name: 'Close changes' }).click()
+  await expect(changes).toHaveCount(0)
 })
