@@ -77,7 +77,7 @@ export function TitleBar({ view, savedTitle, sidebar, onToggleSidebar, waiting, 
       )}
       <div className="ml-auto flex shrink-0 items-center gap-[3px] pl-3">
         {!sidebar && view.projectDir && (
-          <IconButton label="New session" onClick={newSession}>
+          <IconButton label="New session" onClick={() => newSession()}>
             <NewSessionIcon />
           </IconButton>
         )}

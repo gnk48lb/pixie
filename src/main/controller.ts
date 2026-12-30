@@ -51,7 +51,7 @@ export class Controller {
     output: (id, data) => this.sendTerminal({ id, data }),
     exit: (id, exit) => this.sendTerminal({ id, exit }),
   })
-  /** Folders the user picked or opened before; the renderer cannot start pi anywhere else. */
+  /** Folders pi was used in or that the user picked; the renderer cannot start pi anywhere else. */
   private allowed = new Set<string>()
   /** The sessions last listed, by file. Only these can be opened or deleted. */
   private listed = new Map<string, SavedSession>()
@@ -163,6 +163,8 @@ export class Controller {
 
   private remember({ sessions, root }: { sessions: SavedSession[]; root: string }): void {
     this.listed = new Map(sessions.map((session) => [session.file, session]))
+    // Where a saved session can be resumed, a new one can be started.
+    for (const session of sessions) this.allowed.add(pathKey(session.dir))
     this.sessionRoot = root
   }
 

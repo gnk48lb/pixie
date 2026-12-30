@@ -17,13 +17,15 @@ export interface Row {
 }
 
 export interface Group {
+  /** The folder as compared, the same however its path is written. */
+  key: string
   dir: string
   name: string
   rows: Row[]
 }
 
 /** Windows paths ignore case. */
-function dirKey(dir: string): string {
+export function dirKey(dir: string): string {
   const trimmed = dir.replace(/(?<=.)[\\/]+$/, '')
   return /^([a-z]:|\\\\)/i.test(trimmed) ? trimmed.toLowerCase() : trimmed
 }
@@ -102,10 +104,15 @@ export function sidebarGroups(
     const name = folderName(dir)
     if (wanted && !`${row.title} ${name}`.toLowerCase().includes(wanted)) continue
     const key = dirKey(dir)
-    const group = groups.get(key) ?? { dir, name, rows: [] }
+    const group = groups.get(key) ?? { key, dir, name, rows: [] }
     group.rows.push(row)
     groups.set(key, group)
   }
   // Rows were added newest first, so the groups already come in the order of their newest session.
   return [...groups.values()]
+}
+
+/** What a folded folder still shows: the session on screen, and any that is at work or stopped. */
+export function foldedRows(rows: Row[], active: string | null): Row[] {
+  return rows.filter((row) => row.state !== 'idle' || (row.session !== null && row.session === active))
 }

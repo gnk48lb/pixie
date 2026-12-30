@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { folderName, formatAge } from '../../src/shared/format.ts'
 import type { SavedSession, SessionInfo } from '../../src/shared/protocol.ts'
-import { firstMessage, sidebarGroups } from '../../src/shared/sidebar.ts'
+import { firstMessage, foldedRows, sidebarGroups } from '../../src/shared/sidebar.ts'
 import { initialView, reduce, type View, type ViewEvent } from '../../src/shared/view.ts'
 
 const view = (dir: string, ...events: ViewEvent[]): View =>
@@ -72,6 +72,18 @@ describe('sidebarGroups', () => {
     expect(titles(sidebarGroups(list, new Map(), null, 'EXPORT'))).toEqual([['notes', ['Fix the export']]])
     expect(titles(sidebarGroups(list, new Map(), null, 'budget'))).toEqual([['budget', ['Add totals']]])
     expect(sidebarGroups(list, new Map(), null, 'nothing')).toEqual([])
+  })
+
+  it('keeps in a folded folder the session on screen and any that is at work', () => {
+    const list = [saved('/s/a.jsonl', '/a', 3, 'saved')]
+    const open = new Map([
+      ['s1', view('/a', said('on screen'))],
+      ['s2', view('/a', said('running'), { type: 'run-start' })],
+      ['s3', view('/a', said('quiet'))],
+    ])
+    const [group] = sidebarGroups(list, open, 's1')
+    expect(foldedRows(group!.rows, 's1').map((row) => row.title)).toEqual(['on screen', 'running'])
+    expect(foldedRows(group!.rows, null).map((row) => row.title)).toEqual(['running'])
   })
 
   it('takes the first message as one line', () => {
