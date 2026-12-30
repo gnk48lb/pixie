@@ -435,6 +435,8 @@ test('deletes saved sessions for good, the one on screen too', async () => {
   await say('第一个问题')
   await expect(conversation().getByText('第一个回答。')).toBeVisible()
   await newSessionButton().click()
+  // Until pi has started for it, the box on screen is still the first session's.
+  await expect(page.getByText('What should pi do in 笔记工具 notes?')).toBeVisible({ timeout: 40_000 })
   await say('第二个问题')
   await expect(conversation().getByText('第二个回答。')).toBeVisible()
   const group = sessions().getByRole('region', { name: '笔记工具 notes' })
