@@ -474,3 +474,87 @@ test('deletes saved sessions for good, the one on screen too', async () => {
   await expect(page.getByRole('button', { name: 'Open a project folder' })).toBeVisible()
   await expect(sessions().getByRole('listitem')).toHaveCount(0)
 })
+
+test('shows under a message when it was said, and copies it or what is selected', async () => {
+  await openProject()
+  box.model.queue({ tools: [{ name: 'read', args: { path: 'src/export.py' } }] }, { text: '导出用的是 `utf-8`，改成 `utf-8-sig` 就好。' })
+  await say('看看导出代码')
+
+  const own = conversation().locator('[data-turn=own]')
+  const reply = conversation().locator('[data-turn=reply]')
+  const footer = (turn: typeof own) => turn.locator('[data-footer]')
+  const left = async (target: typeof own) => (await target.boundingBox())!.x
+  const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
+  // The reply gets its footer when the run is over.
+  await expect(footer(reply)).toHaveCount(1)
+
+  // Nothing shows until the pointer is on the message's row, which is as wide as the conversation.
+  await expect(footer(own)).toHaveCSS('opacity', '0')
+  const before = await reply.boundingBox()
+  await own.hover({ position: { x: 5, y: 5 } })
+  await expect(footer(own)).toHaveCSS('opacity', '1')
+  await expect(footer(reply)).toHaveCSS('opacity', '0')
+  expect(await reply.boundingBox()).toEqual(before)
+
+  // Mine: time, copy, rewind. The time says in full when it is pointed at.
+  const time = footer(own).locator('time')
+  await expect(time).toHaveText('just now')
+  expect(await left(time)).toBeLessThan(await left(own.getByRole('button', { name: 'Copy message' })))
+  expect(await left(own.getByRole('button', { name: 'Copy message' }))).toBeLessThan(await left(own.getByRole('button', { name: 'Rewind to here' })))
+  await time.hover()
+  const full = own.getByRole('tooltip').filter({ hasText: String(new Date().getFullYear()) })
+  await expect(full).toHaveCSS('opacity', '1')
+  await shot('12-footer-time')
+  await own.getByRole('button', { name: 'Rewind to here' }).hover()
+  await expect(own.getByRole('tooltip').filter({ hasText: 'Not available yet.' })).toHaveCSS('opacity', '1')
+  await shot('13-footer-rewind')
+  await own.getByRole('button', { name: 'Copy message' }).click()
+  await expect.poll(clipboard).toBe('看看导出代码')
+
+  // A reply's: copy, then time. Copy takes what pi wrote, not what it did.
+  await reply.hover({ position: { x: 5, y: 5 } })
+  await expect(footer(reply)).toHaveCSS('opacity', '1')
+  expect(await left(reply.getByRole('button', { name: 'Copy message' }))).toBeLessThan(await left(footer(reply).locator('time')))
+  await reply.getByRole('button', { name: 'Copy message' }).click()
+  await expect.poll(clipboard).toBe('导出用的是 `utf-8`，改成 `utf-8-sig` 就好。')
+
+  // The whole line of a group opens it, far from its words too.
+  const group = reply.locator('button[aria-expanded]').first()
+  const line = (await group.boundingBox())!
+  expect(line.width).toBeGreaterThan((await reply.boundingBox())!.width - 10)
+  await group.click({ position: { x: line.width - 5, y: line.height / 2 } })
+  await expect(group).toHaveAttribute('aria-expanded', 'true')
+  await reply.getByRole('button', { name: /export\.py/ }).click()
+  await expect(reply.getByText('def export_notes')).toBeVisible()
+
+  // Neither a group nor what is in it can be selected.
+  const selected = await page.evaluate(() => {
+    const range = document.createRange()
+    range.selectNodeContents(document.querySelector('main')!)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(range)
+    return getSelection()!.toString()
+  })
+  expect(selected).toContain('就好')
+  expect(selected).not.toContain('export_notes')
+
+  // A right click: the system's menu, stubbed here because nothing can reach it once it is open.
+  await app.evaluate(({ Menu }) => {
+    const shown: string[][] = []
+    Object.assign(globalThis, { shown })
+    const build = Menu.buildFromTemplate.bind(Menu)
+    Menu.buildFromTemplate = (template) => {
+      shown.push(template.map((item) => String(item.role ?? item.type)))
+      const menu = build(template)
+      menu.popup = () => {}
+      return menu
+    }
+  })
+  const shown = () => app.evaluate(() => (globalThis as unknown as { shown: string[][] }).shown)
+  const words = reply.locator('p')
+  await words.selectText()
+  await words.click({ button: 'right' })
+  await expect.poll(shown).toEqual([['copy']])
+  await message().click({ button: 'right' })
+  await expect.poll(shown).toEqual([['copy'], ['cut', 'copy', 'paste', 'separator', 'selectAll']])
+})

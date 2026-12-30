@@ -32,10 +32,11 @@ export interface AssistantItem {
   streaming: boolean
   error?: string
   aborted?: boolean
+  at?: number
 }
 
 export type Item =
-  | { kind: 'user'; id: number; text: string; images: ImageAttachment[] }
+  | { kind: 'user'; id: number; text: string; images: ImageAttachment[]; at?: number }
   | AssistantItem
   | { kind: 'custom'; id: number; label: string; text: string }
   | { kind: 'notice'; id: number; level: NoticeLevel; text: string }
@@ -137,7 +138,7 @@ export function reduce(view: View, event: ViewEvent, now: number = Date.now()): 
     case 'run-end':
       return { ...settle(view), running: false, runStartedAt: null, retry: null }
     case 'user':
-      return push(view, { kind: 'user', id: view.nextId, text: event.text, images: event.images })
+      return push(view, { kind: 'user', id: view.nextId, text: event.text, images: event.images, at: event.at })
     case 'custom':
       return push(view, { kind: 'custom', id: view.nextId, label: event.label, text: event.text })
     case 'assistant-start':
@@ -172,6 +173,7 @@ export function reduce(view: View, event: ViewEvent, now: number = Date.now()): 
         streaming: false,
         error: event.stopReason === 'error' ? (event.error ?? 'The request failed') : undefined,
         aborted: event.stopReason === 'aborted',
+        at: event.at,
       }
       let next = view.items.some(isStreaming)
         ? updateStreaming(view, (item) => ({ ...item, ...finished }))

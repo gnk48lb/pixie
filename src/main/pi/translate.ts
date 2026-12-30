@@ -65,6 +65,7 @@ export function assistantEnd(message: Extract<AgentMessage, { role: 'assistant' 
     stopReason: stopReason(message.stopReason),
     error: message.errorMessage,
     outputTokens: message.usage?.output ?? 0,
+    at: message.timestamp,
   }
 }
 
@@ -89,7 +90,7 @@ export function toolResult(
 export function messageEvent(message: AgentMessage): SessionEvent | null {
   switch (message.role) {
     case 'user':
-      return { type: 'user', text: textOf(message.content), images: imagesOf(message.content) }
+      return { type: 'user', text: textOf(message.content), images: imagesOf(message.content), at: message.timestamp }
     case 'custom':
       return message.display ? { type: 'custom', label: message.customType, text: textOf(message.content) } : null
     default:

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { parseChecklist } from '../../shared/checklist.ts'
-import { buildSegments, type Segment } from '../../shared/segments.ts'
+import { buildTurns, type ReplySegment } from '../../shared/segments.ts'
 import { folderName } from '../../shared/format.ts'
 import type { View } from '../../shared/view.ts'
 import { reportError, useSession } from '../store.ts'
@@ -8,6 +8,7 @@ import { DialogCard } from './DialogCard.tsx'
 import { ArrowDownIcon } from './icons.tsx'
 import { Indicator } from './Indicator.tsx'
 import { Markdown } from './Markdown.tsx'
+import { MessageFooter } from './MessageFooter.tsx'
 import { TaskCard } from './TaskCard.tsx'
 import { ToolGroup } from './ToolGroup.tsx'
 import { UserMessage } from './UserMessage.tsx'
@@ -74,7 +75,7 @@ function ExitCard({ code, stderr }: { code: number | null; stderr: string }) {
 }
 
 export function Conversation({ view }: { view: View }) {
-  const segments = useMemo(() => buildSegments(view.items), [view.items])
+  const turns = useMemo(() => buildTurns(view.items), [view.items])
   const sent = view.items.filter((item) => item.kind === 'user').length
   const { scroller, content, atBottom, onScroll, toBottom } = useStickToBottom(sent)
 
@@ -88,10 +89,8 @@ export function Conversation({ view }: { view: View }) {
       ? (Object.values(view.tools).find((tool) => tool.status === 'running' || tool.status === 'pending')?.id ?? null)
       : null
 
-  const render = (segment: Segment) => {
+  const render = (segment: ReplySegment) => {
     switch (segment.type) {
-      case 'user':
-        return <UserMessage key={segment.key} text={segment.text} images={segment.images} />
       case 'text':
         return (
           <div key={segment.key} className="mx-1 mb-2.5">
@@ -124,7 +123,8 @@ export function Conversation({ view }: { view: View }) {
     }
   }
 
-  const empty = segments.length === 0 && !view.running && view.dialogs.length === 0 && !view.exit && !view.loading
+  const blank = turns.every((turn) => turn.type === 'reply' && turn.segments.length === 0)
+  const empty = blank && !view.running && view.dialogs.length === 0 && !view.exit && !view.loading
 
   return (
     <main className="relative min-h-0 flex-1">
@@ -133,8 +133,20 @@ export function Conversation({ view }: { view: View }) {
           {empty && view.projectDir && (
             <p className="pt-[18vh] text-center text-faint">What should pi do in {folderName(view.projectDir)}?</p>
           )}
-          {view.loading && segments.length === 0 && <p className="pt-[18vh] text-center text-faint">Loading session…</p>}
-          {segments.map(render)}
+          {view.loading && blank && <p className="pt-[18vh] text-center text-faint">Loading session…</p>}
+          {turns.map((turn, index) =>
+            turn.type === 'user' ? (
+              <UserMessage key={turn.key} text={turn.text} images={turn.images} at={turn.at} />
+            ) : (
+              <div key={turn.key} data-turn="reply" className="group/turn flex flex-col">
+                {turn.segments.map(render)}
+                {/* The last reply is not over while pi runs. */}
+                {turn.answered && turn.segments.length > 0 && !(view.running && index === turns.length - 1) && (
+                  <MessageFooter own={false} at={turn.at} text={turn.text} />
+                )}
+              </div>
+            ),
+          )}
           {checklists.map(({ key, items }) => (
             <TaskCard key={key} items={items} running={view.running} />
           ))}

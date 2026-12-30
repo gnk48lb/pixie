@@ -1,22 +1,13 @@
 /** The session list: every saved and open session, by folder. */
-import { memo, type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, type MouseEvent, useCallback, useMemo, useState } from 'react'
 import { formatAge } from '../../shared/format.ts'
 import { type Group, openSummary, type Row, sidebarGroups } from '../../shared/sidebar.ts'
 import { activate, deleteSession, newSession, openSaved, type Workspace } from '../store.ts'
+import { useHalfMinute } from '../useNow.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { FolderIcon, MoreIcon, PlusIcon, SearchIcon } from './icons.tsx'
 import { RowMenu } from './RowMenu.tsx'
 import { SIDEBAR_WIDTH } from './TitleBar.tsx'
-
-/** Counts half minutes, because ages move on by themselves. */
-function useTick(): number {
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const timer = setInterval(() => setTick((count) => count + 1), 30_000)
-    return () => clearInterval(timer)
-  }, [])
-  return tick
-}
 
 const busy = (row: Row) => row.state === 'running' || row.state === 'waiting'
 
@@ -107,8 +98,8 @@ export function Sidebar({ workspace, piVersion }: { workspace: Workspace; piVers
   const summary = openSummary(views)
   // `views` changes with every word of a reply; what the list shows of it is in `summary`.
   const groups = useMemo(() => sidebarGroups(saved, views, active, query), [saved, summary, active, query])
-  const tick = useTick()
-  const now = useMemo(() => Date.now(), [tick, groups])
+  const halfMinute = useHalfMinute()
+  const now = useMemo(() => Date.now(), [halfMinute, groups])
   const onMenu = useCallback((row: Row, x: number, y: number) => setMenu({ row, x, y }), [])
   const closeMenu = useCallback(() => setMenu(null), [])
 

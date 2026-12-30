@@ -87,9 +87,12 @@ describe('history', () => {
         content: [{ type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'sleep 9' } }],
         stopReason: 'aborted',
         usage: { output: 3 },
+        timestamp: 2,
       }),
     ]
     expect(historyEvents(branch).map((event) => event.type)).toEqual(['user', 'assistant-start', 'assistant-end', 'run-end'])
+    // Saved messages keep the time they were said.
+    expect(historyEvents(branch)).toMatchObject([{ at: 1 }, {}, { at: 2 }, {}])
   })
 
   it('shows compaction, extension messages and commands typed in the terminal', () => {

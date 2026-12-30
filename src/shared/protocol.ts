@@ -121,13 +121,14 @@ export type SessionEvent =
   | { type: 'project'; dir: string }
   | { type: 'run-start' }
   | { type: 'run-end'; aborted: boolean }
-  | { type: 'user'; text: string; images: ImageAttachment[] }
+  /** `at`: when pi recorded the message, in milliseconds. */
+  | { type: 'user'; text: string; images: ImageAttachment[]; at?: number }
   | { type: 'custom'; label: string; text: string }
   | { type: 'assistant-start' }
   | { type: 'assistant-delta'; index: number; kind: 'text' | 'thinking'; delta: string }
   | { type: 'assistant-tool'; index: number; toolCallId: string; name: string }
   | { type: 'assistant-block'; index: number; block: AssistantBlock }
-  | { type: 'assistant-end'; blocks: AssistantBlock[]; stopReason: StopReason; error?: string; outputTokens: number }
+  | { type: 'assistant-end'; blocks: AssistantBlock[]; stopReason: StopReason; error?: string; outputTokens: number; at?: number }
   | { type: 'usage'; outputTokens: number }
   | { type: 'tool-start'; toolCallId: string; name: string; args: ToolArgs }
   | { type: 'tool-update'; toolCallId: string; text: string }
