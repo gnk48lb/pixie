@@ -92,7 +92,7 @@ Pincers 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每�
 
 ## 界面
 
-参照 Claude 桌面版的布局和交互：深色、自绘标题栏、居中对话列、工具调用分组折叠、底部输入框加状态行。图标、字体（Segoe UI / 微软雅黑；代码用打包的 JetBrains Mono，代码里的中文用系统的新宋体）、配色用 Pincers 自己的，不用 Anthropic 的标志、名称和字体。界面文字先用英文。
+参照 Claude 桌面版的布局和交互：深色、自绘标题栏、居中对话列、工具调用分组折叠、底部输入框加状态行。图标、字体（正文用 Segoe UI / 微软雅黑；代码和内置终端用 Consolas，代码里的中文用微软雅黑；都是 Windows 自带的，不打包字体）、配色用 Pincers 自己的，不用 Anthropic 的标志、名称和字体。界面文字先用英文。
 
 - 工具调用行的标题：参数里有 `description` 就显示它（扩展可以给工具加这个可选参数），没有就显示命令或文件路径。pi 自带工具没有这个字段。
 - 分组标题（如 `Read 2 files, ran 3 commands`）由 Pincers 按调用类型统计。

@@ -150,6 +150,7 @@ test('a conversation with tool calls', async () => {
   expect(await page.evaluate(() => 'injected' in window)).toBe(false)
   await expect(page.locator('main img')).toHaveCount(0)
   await expect(page.getByRole('link', { name: '脚本链接' })).toHaveCount(0)
+  await expect(page.locator('.markdown :not(pre) > code').first()).toHaveCSS('font-family', /^Consolas, "Microsoft YaHei UI"/)
   const before = page.url()
   await page.getByRole('link', { name: 'Python 文档' }).click()
   await expect
@@ -406,6 +407,7 @@ test('shows what changed and runs a terminal in the project folder', async () =>
   const screen = terminal.locator('.xterm-rows')
   // Both shells show the folder's name in their prompt.
   await expect(screen).toContainText('notes', { timeout: 30_000 })
+  await expect(screen).toHaveCSS('font-family', /^Consolas, "Microsoft YaHei UI"/)
   await shot('9-changes-and-terminal')
   // The pi on the terminal's PATH is the one that comes with the app.
   await page.keyboard.type('pi --version')

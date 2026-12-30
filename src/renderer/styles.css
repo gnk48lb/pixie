@@ -23,9 +23,8 @@
   --color-warn: #e0b064;
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', system-ui,
     sans-serif;
-  /* Chinese in code falls to NSimSun, as it does in a terminal. */
-  --font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, 'NSimSun', 'SimSun', 'Noto Sans Mono CJK SC', ui-monospace,
-    monospace;
+  /* Both come with Windows. Chinese in code is YaHei, as it is elsewhere. The built-in terminal reads this list too. */
+  --font-mono: Consolas, 'Microsoft YaHei UI', 'Microsoft YaHei', ui-monospace, monospace;
 }
 
 @layer base {
