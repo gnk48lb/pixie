@@ -13,7 +13,7 @@ const button = 'flex size-7 items-center justify-center rounded-md hover:bg-hove
 function Age({ at, align }: { at: number; align: Align }) {
   const now = useHalfMinute()
   return (
-    <Tooltip label={formatDateTime(at)} align={align}>
+    <Tooltip label={formatDateTime(at, navigator.language)} align={align}>
       <time dateTime={new Date(at).toISOString()} className="flex h-7 items-center px-1.5">
         {formatAgo(now - at)}
       </time>

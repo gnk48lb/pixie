@@ -3,7 +3,7 @@ import { createLineSplitter } from '../../src/main/pi/jsonl.ts'
 import { piEnv } from '../../src/main/pi/env.ts'
 import { stripAnsi } from '../../src/shared/ansi.ts'
 import { parseChecklist } from '../../src/shared/checklist.ts'
-import { formatAgo, formatCount, formatElapsed, withoutAmounts } from '../../src/shared/format.ts'
+import { formatAgo, formatCount, formatDateTime, formatElapsed, withoutAmounts } from '../../src/shared/format.ts'
 import { diffCounts, displayPath, groupSummary, parseDiff, runningLabel, toolTitle } from '../../src/shared/tools.ts'
 
 describe('record framing', () => {
@@ -108,6 +108,14 @@ describe('how long ago', () => {
     expect([ago(5), ago(60), ago(3599), ago(3600), ago(4 * day), ago(14 * day), ago(70 * day), ago(800 * day)]).toEqual(
       ['just now', '1 minute ago', '59 minutes ago', '1 hour ago', '4 days ago', '2 weeks ago', '2 months ago', '2 years ago'],
     )
+  })
+})
+
+describe('a date and time', () => {
+  it('is written in the given language, on a 24-hour clock', () => {
+    const at = new Date(2026, 11, 28, 19, 33).getTime()
+    expect(formatDateTime(at, 'zh-CN')).toBe('2026年12月28日 19:33')
+    expect(formatDateTime(at, 'zh-TW')).toBe('2026年12月28日 19:33')
   })
 })
 

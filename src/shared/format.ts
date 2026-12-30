@@ -57,9 +57,12 @@ export function formatAgo(ms: number): string {
   return `${count} ${unit}${count === 1 ? '' : 's'} ago`
 }
 
-/** The full date and time, written the way the system's language writes them. */
-export const formatDateTime = (at: number): string =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' }).format(at)
+/**
+ * The full date and time, on a 24-hour clock. The language has to be passed: left to itself, Intl in
+ * Electron writes English whatever language the system is in.
+ */
+export const formatDateTime = (at: number, language: string): string =>
+  new Intl.DateTimeFormat(language, { dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23' }).format(at)
 
 /** Pincers shows no money: amounts such as `$0.0004` are taken out of the lines extensions put in the status row. */
 export function withoutAmounts(text: string): string {
