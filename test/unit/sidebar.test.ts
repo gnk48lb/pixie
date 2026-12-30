@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { folderName, formatAge } from '../../src/shared/format.ts'
 import type { SavedSession, SessionInfo } from '../../src/shared/protocol.ts'
-import { firstMessage, sidebarGroups } from '../../src/shared/sidebar.ts'
+import { firstMessage, foldedRows, sidebarGroups } from '../../src/shared/sidebar.ts'
 import { initialView, reduce, type View, type ViewEvent } from '../../src/shared/view.ts'
 
 const view = (dir: string, ...events: ViewEvent[]): View =>
@@ -34,6 +34,19 @@ describe('sidebarGroups', () => {
     ])
   })
 
+  it('shows a saved session being opened as the one row it was, before pi has reported anything', () => {
+    const list = [saved('/s/a.jsonl', '/code/notes', 10, 'old question'), saved('/s/b.jsonl', '/code/budget', 20, 'totals')]
+    const opening = [{ type: 'project', dir: '/code/notes', file: '/s/a.jsonl' } as const, { type: 'loading', loading: true } as const]
+    const open = new Map([['s1', opening.reduce(reduce, initialView)]])
+    const groups = sidebarGroups(list, open, 's1')
+    // Its folder stays where it was, too.
+    expect(titles(groups)).toEqual([
+      ['budget', ['totals']],
+      ['notes', ['old question']],
+    ])
+    expect(groups[1]!.rows[0]).toMatchObject({ session: 's1', file: '/s/a.jsonl', modified: 10, deletable: true })
+  })
+
   it('leaves out an empty new session once it is not on screen', () => {
     const open = new Map([['s1', view('/code/notes')]])
     expect(titles(sidebarGroups([], open, 's1'))).toEqual([['notes', ['New session']]])
@@ -59,6 +72,18 @@ describe('sidebarGroups', () => {
     expect(titles(sidebarGroups(list, new Map(), null, 'EXPORT'))).toEqual([['notes', ['Fix the export']]])
     expect(titles(sidebarGroups(list, new Map(), null, 'budget'))).toEqual([['budget', ['Add totals']]])
     expect(sidebarGroups(list, new Map(), null, 'nothing')).toEqual([])
+  })
+
+  it('keeps in a folded folder the session on screen and any that is at work', () => {
+    const list = [saved('/s/a.jsonl', '/a', 3, 'saved')]
+    const open = new Map([
+      ['s1', view('/a', said('on screen'))],
+      ['s2', view('/a', said('running'), { type: 'run-start' })],
+      ['s3', view('/a', said('quiet'))],
+    ])
+    const [group] = sidebarGroups(list, open, 's1')
+    expect(foldedRows(group!.rows, 's1').map((row) => row.title)).toEqual(['on screen', 'running'])
+    expect(foldedRows(group!.rows, null).map((row) => row.title)).toEqual(['running'])
   })
 
   it('takes the first message as one line', () => {

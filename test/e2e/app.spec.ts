@@ -5,7 +5,7 @@
  * Set PINCERS_E2E_APP to the path of a packaged Pincers executable to run the same tests against it.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron, type ElectronApplication, expect, type Page, test } from '@playwright/test'
@@ -355,6 +355,110 @@ test('lists saved sessions after a restart and reopens one with its history', as
   expect(box.model.requests.length).toBe(earlier + 1)
   expect(box.model.models.at(-1)).toBe('mock-mini')
   expect(readFileSync(join(box.agent, 'settings.json'), 'utf8')).toBe(SETTINGS)
+})
+
+test('goes straight to a saved session, with nothing else shown on the way', async () => {
+  await openProject()
+  box.model.queue({ text: '用的是 `utf-8`。' })
+  await say('导出用的什么编码？')
+  await expect(conversation().getByText('用的是')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
+  await app.close()
+
+  await launch()
+  await newSessionButton().click()
+  await expect(page.getByText('What should pi do in 笔记工具 notes?')).toBeVisible({ timeout: 40_000 })
+  // The list of saved sessions may still be on its way.
+  const saved = sessions().getByRole('button', { name: /导出用的什么编码/ })
+  await expect(saved).toBeVisible({ timeout: 40_000 })
+
+  // Notes what is on screen after every change, however briefly it stays.
+  await page.evaluate(() => {
+    const seen: string[] = []
+    const note = () => {
+      const now = JSON.stringify({
+        rows: [...document.querySelectorAll('nav li > button:first-child')].map((row) => row.getAttribute('title')),
+        title: document.querySelector('header span[title]')?.textContent ?? '',
+        start: /Open a project folder|Starting pi/.test(document.querySelector('main')?.textContent ?? ''),
+      })
+      if (seen.at(-1) !== now) seen.push(now)
+    }
+    note()
+    new MutationObserver(note).observe(document.body, { childList: true, subtree: true, characterData: true })
+    Object.assign(window, { seen })
+  })
+  await saved.click()
+  await expect(conversation().getByText('用的是')).toBeVisible({ timeout: 40_000 })
+
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen)
+  expect(seen.map((each) => JSON.parse(each) as unknown)).toEqual([
+    { rows: ['New session', '导出用的什么编码？'], title: '笔记工具 notes', start: false },
+    // The empty session that was left goes, and the saved one stays the one row it was.
+    { rows: ['导出用的什么编码？'], title: '导出用的什么编码？', start: false },
+  ])
+})
+
+test('folds folders away, and starts a session in one from its row', async () => {
+  const budget = join(box.root, '预算表 budget')
+  mkdirSync(budget)
+  await openProject()
+  box.model.queue({ text: '第一个回答。' }, { text: '第二个回答。' })
+  await say('第一个问题')
+  await expect(conversation().getByText('第一个回答。')).toBeVisible()
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
+  }, budget)
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await expect(page.getByText('What should pi do in 预算表 budget?')).toBeVisible({ timeout: 40_000 })
+  await say('第二个问题')
+  await expect(conversation().getByText('第二个回答。')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
+  await app.close()
+  // As for folders pi was only used in from a terminal: Pincers itself has not opened them.
+  rmSync(join(box.root, 'user-data', 'pincers.json'))
+
+  await launch()
+  const region = (name: string) => sessions().getByRole('region', { name })
+  const folder = (name: string) => region(name).getByRole('button', { name, exact: true })
+  const rows = (name: string) => region(name).getByRole('listitem')
+  const plus = (name: string) => region(name).getByRole('button', { name: `New session in ${name}` })
+  const [notes, money] = ['笔记工具 notes', '预算表 budget']
+  await expect(rows(notes)).toHaveCount(1)
+
+  await folder(notes).click()
+  await expect(folder(notes)).toHaveAttribute('aria-expanded', 'false')
+  await expect(rows(notes)).toHaveCount(0)
+  await expect(rows(money)).toHaveCount(1)
+  // A search looks into folded folders too.
+  await page.getByRole('searchbox', { name: 'Search sessions' }).fill('第一个')
+  await expect(rows(notes)).toHaveCount(1)
+  await page.getByRole('searchbox', { name: 'Search sessions' }).fill('')
+  await expect(rows(notes)).toHaveCount(0)
+
+  // The session on screen stays in view when its folder is folded.
+  await region(money).getByRole('button', { name: /第二个问题/ }).click()
+  await expect(conversation().getByText('第二个回答。')).toBeVisible({ timeout: 40_000 })
+  await folder(money).click()
+  await expect(rows(money)).toHaveText([/第二个问题/])
+
+  await plus(notes).click()
+  await expect(page.getByText(`What should pi do in ${notes}?`)).toBeVisible({ timeout: 40_000 })
+  await expect(rows(notes)).toHaveText(['New session'])
+  await expect(rows(money)).toHaveCount(0)
+  await expect(folder(notes)).toHaveAttribute('aria-expanded', 'false')
+  // An untouched one is already new: the plus goes to its box instead of starting another.
+  await plus(notes).click()
+  await expect(message()).toBeFocused()
+  await expect(rows(notes)).toHaveCount(1)
+  await folder(money).hover()
+  await shot('14-folders')
+
+  await app.close()
+  await launch()
+  await expect(folder(notes)).toHaveAttribute('aria-expanded', 'false')
+  await expect(folder(money)).toHaveAttribute('aria-expanded', 'false')
+  await folder(money).click()
+  await expect(rows(money)).toHaveCount(1)
 })
 
 test('asks before trusting a folder that brings its own pi files', async () => {

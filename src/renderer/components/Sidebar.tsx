@@ -1,11 +1,11 @@
 /** The session list: every saved and open session, by folder. */
 import { memo, type MouseEvent, useCallback, useMemo, useState } from 'react'
 import { formatAge } from '../../shared/format.ts'
-import { type Group, openSummary, type Row, sidebarGroups } from '../../shared/sidebar.ts'
+import { foldedRows, type Group, openSummary, type Row, sidebarGroups } from '../../shared/sidebar.ts'
 import { activate, deleteSession, newSession, openSaved, type Workspace } from '../store.ts'
 import { useHalfMinute } from '../useNow.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
-import { FolderIcon, MoreIcon, PlusIcon, SearchIcon } from './icons.tsx'
+import { ChevronDown, ChevronRight, MoreIcon, PlusIcon, SearchIcon } from './icons.tsx'
 import { RowMenu } from './RowMenu.tsx'
 import { SIDEBAR_WIDTH } from './TitleBar.tsx'
 
@@ -67,26 +67,105 @@ function SessionRow({ row, current, now, onMenu }: { row: Row; current: boolean;
   )
 }
 
-interface ListProps {
-  groups: Group[]
+const FOLDED = 'folded-folders'
+
+/** The folders folded away, remembered between starts. */
+function useFolded(): [ReadonlySet<string>, (key: string) => void] {
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(FOLDED) ?? '[]')
+      return new Set(Array.isArray(saved) ? saved.filter((key): key is string => typeof key === 'string') : [])
+    } catch {
+      return new Set()
+    }
+  })
+  const toggle = useCallback((key: string) => {
+    setFolded((current) => {
+      const next = new Set(current)
+      if (!next.delete(key)) next.add(key)
+      try {
+        localStorage.setItem(FOLDED, JSON.stringify([...next]))
+      } catch {
+        // Then the folders stay folded until the window closes.
+      }
+      return next
+    })
+  }, [])
+  return [folded, toggle]
+}
+
+interface FolderProps {
+  group: Group
+  folded: boolean
+  /** Not while searching, which looks into every folder. */
+  foldable: boolean
+  onFold: (key: string) => void
   active: string | null
   now: number
   onMenu: OpenMenu
 }
 
-const SessionList = memo(function SessionList({ groups, active, now, onMenu }: ListProps) {
-  return groups.map((group) => (
-    <section key={group.dir} aria-label={group.name}>
-      <h2 title={group.dir} className="flex items-center gap-[7px] px-2.5 pt-3.5 pb-1 text-[13px] text-faint">
-        <FolderIcon />
-        <span className="min-w-0 truncate">{group.name}</span>
-      </h2>
+function Folder({ group, folded, foldable, onFold, active, now, onMenu }: FolderProps) {
+  const rows = folded ? foldedRows(group.rows, active) : group.rows
+  return (
+    <section aria-label={group.name} className="pt-2">
+      <div className="group/folder flex h-8 items-center text-faint">
+        <h2 className="h-full min-w-0 flex-1">
+          <button
+            title={group.dir}
+            aria-expanded={!folded}
+            disabled={!foldable}
+            onClick={() => onFold(group.key)}
+            className="flex size-full items-center gap-1 px-2.5 text-left group-hover/folder:text-fg"
+          >
+            <span className="min-w-0 truncate">{group.name}</span>
+            {foldable && (
+              // Which way it is shows while folded; an open folder keeps it for the pointer and the keyboard.
+              <span className={`flex ${folded ? '' : 'opacity-0 group-focus-within/folder:opacity-100 group-hover/folder:opacity-100'}`}>
+                {folded ? <ChevronRight /> : <ChevronDown />}
+              </span>
+            )}
+          </button>
+        </h2>
+        <button
+          aria-label={`New session in ${group.name}`}
+          title="New session in this folder"
+          onClick={() => newSession(group.dir)}
+          className="mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-hover hover:text-fg"
+        >
+          <PlusIcon />
+        </button>
+      </div>
       <ul>
-        {group.rows.map((row) => (
+        {rows.map((row) => (
           <SessionRow key={row.key} row={row} current={row.session !== null && row.session === active} now={now} onMenu={onMenu} />
         ))}
       </ul>
     </section>
+  )
+}
+
+interface ListProps {
+  groups: Group[]
+  searching: boolean
+  active: string | null
+  now: number
+  onMenu: OpenMenu
+}
+
+const SessionList = memo(function SessionList({ groups, searching, active, now, onMenu }: ListProps) {
+  const [folded, fold] = useFolded()
+  return groups.map((group) => (
+    <Folder
+      key={group.key}
+      group={group}
+      folded={!searching && folded.has(group.key)}
+      foldable={!searching}
+      onFold={fold}
+      active={active}
+      now={now}
+      onMenu={onMenu}
+    />
   ))
 })
 
@@ -105,7 +184,7 @@ export function Sidebar({ workspace, piVersion }: { workspace: Workspace; piVers
 
   return (
     <nav aria-label="Sessions" className="flex min-h-0 shrink-0 flex-col border-r border-[#262625] bg-[#111110] px-2 pt-1.5 pb-2 text-[14px]" style={{ width: SIDEBAR_WIDTH }}>
-      <button onClick={newSession} className="flex h-9 shrink-0 items-center gap-[9px] rounded-[10px] bg-[#232322] px-2.5 text-bright hover:bg-hover">
+      <button onClick={() => newSession()} className="flex h-9 shrink-0 items-center gap-[9px] rounded-[10px] bg-[#232322] px-2.5 text-bright hover:bg-hover">
         <PlusIcon />
         New session
       </button>
@@ -121,7 +200,7 @@ export function Sidebar({ workspace, piVersion }: { workspace: Workspace; piVers
         />
       </label>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <SessionList groups={groups} active={active} now={now} onMenu={onMenu} />
+        <SessionList groups={groups} searching={query.trim() !== ''} active={active} now={now} onMenu={onMenu} />
       </div>
       {piVersion && <p className="shrink-0 border-t border-[#262625] px-2.5 pt-2 text-[13px] text-faint">pi {piVersion} · bundled</p>}
       {menu && (

@@ -17,16 +17,21 @@ export interface Row {
 }
 
 export interface Group {
+  /** The folder as compared, the same however its path is written. */
+  key: string
   dir: string
   name: string
   rows: Row[]
 }
 
 /** Windows paths ignore case. */
-function dirKey(dir: string): string {
+export function dirKey(dir: string): string {
   const trimmed = dir.replace(/(?<=.)[\\/]+$/, '')
   return /^([a-z]:|\\\\)/i.test(trimmed) ? trimmed.toLowerCase() : trimmed
 }
+
+/** pi takes a moment to report it; until then a saved session is known by the file it was opened from. */
+export const fileOf = (view: View): string | null => view.info?.sessionFile ?? view.file
 
 function stateOf(view: View): Row['state'] {
   if (view.exit) return 'failed'
@@ -49,7 +54,7 @@ export function openSummary(open: ReadonlyMap<string, View>): string {
     [...open].map(([session, view]) => [
       session,
       view.projectDir,
-      view.info?.sessionFile,
+      fileOf(view),
       view.info?.sessionName,
       stateOf(view),
       firstMessage(view),
@@ -70,7 +75,7 @@ export function sidebarGroups(
   const shown = new Set<string>()
   for (const [session, view] of open) {
     if (!view.projectDir) continue
-    const file = view.info?.sessionFile ?? null
+    const file = fileOf(view)
     const stored = file ? byFile.get(file) : undefined
     const state = stateOf(view)
     // A new session that was left without a word is not worth a row.
@@ -99,10 +104,15 @@ export function sidebarGroups(
     const name = folderName(dir)
     if (wanted && !`${row.title} ${name}`.toLowerCase().includes(wanted)) continue
     const key = dirKey(dir)
-    const group = groups.get(key) ?? { dir, name, rows: [] }
+    const group = groups.get(key) ?? { key, dir, name, rows: [] }
     group.rows.push(row)
     groups.set(key, group)
   }
   // Rows were added newest first, so the groups already come in the order of their newest session.
   return [...groups.values()]
+}
+
+/** What a folded folder still shows: the session on screen, and any that is at work or stopped. */
+export function foldedRows(rows: Row[], active: string | null): Row[] {
+  return rows.filter((row) => row.state !== 'idle' || (row.session !== null && row.session === active))
 }

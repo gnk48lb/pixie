@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { StartupInfo } from '../shared/protocol.ts'
+import { fileOf } from '../shared/sidebar.ts'
 import type { View } from '../shared/view.ts'
 import { Conversation } from './components/Conversation.tsx'
 import { Footer } from './components/Footer.tsx'
@@ -112,6 +113,7 @@ export function App() {
     <div className="flex h-full flex-col">
       <TitleBar
         view={view}
+        savedTitle={workspace.saved.find((each) => each.file === fileOf(view))?.title}
         sidebar={sidebar}
         onToggleSidebar={toggleSidebar}
         waiting={waiting}

@@ -118,7 +118,8 @@ export type SessionEvent =
   | { type: 'wake' }
   /** Saved history is being read. */
   | { type: 'loading'; loading: boolean }
-  | { type: 'project'; dir: string }
+  /** `file`: the saved session being opened, which pi reports only once it has started. */
+  | { type: 'project'; dir: string; file?: string }
   | { type: 'run-start' }
   | { type: 'run-end'; aborted: boolean }
   /** `at`: when pi recorded the message, in milliseconds. */

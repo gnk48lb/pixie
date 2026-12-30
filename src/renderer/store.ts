@@ -1,6 +1,7 @@
 /** The views of the open sessions, fed by backend events, and which one is on screen. */
 import { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react'
 import type { OpenResult, SavedSession, SessionBatch } from '../shared/protocol.ts'
+import { dirKey } from '../shared/sidebar.ts'
 import { initialView, reduce, type View, type ViewEvent } from '../shared/view.ts'
 
 export interface Workspace {
@@ -102,10 +103,25 @@ window.addEventListener('focus', () => {
   if (Date.now() - listedAt > 10_000) refreshSaved()
 })
 
+/** The answer to opening a session comes a frame before its first events do. */
+function arrived(session: string): Promise<void> {
+  if (state.views.has(session)) return Promise.resolve()
+  return new Promise((resolve) => {
+    const stop = subscribe(() => {
+      if (!state.views.has(session)) return
+      stop()
+      resolve()
+    })
+  })
+}
+
 async function show(request: Promise<OpenResult>): Promise<boolean> {
   const result = await request
-  if (result.ok) activate(result.session)
-  else if (result.error) reportError(result.error)
+  if (result.ok) {
+    // Switching before there is anything to show would put the start screen up for that frame.
+    await arrived(result.session)
+    activate(result.session)
+  } else if (result.error) reportError(result.error)
   return result.ok
 }
 
@@ -160,14 +176,15 @@ export async function openFolder(dir?: string): Promise<void> {
   }
 }
 
-/** A new session in the folder on screen. */
-export function newSession(): void {
+/** A new session in `dir`, by default the folder on screen. */
+export function newSession(dir?: string): void {
   const view = activeView(state)
-  if (!view.projectDir) void openFolder()
+  const here = view.projectDir
+  const target = dir ?? here
+  if (!target) void openFolder()
   // One that nothing was said in is already new.
-  else if (view.items.length === 0 && !view.loading && !view.exit) {
-    focusComposer()
-  } else void openFolder(view.projectDir)
+  else if (here && dirKey(here) === dirKey(target) && view.items.length === 0 && !view.loading && !view.exit) focusComposer()
+  else void openFolder(target)
 }
 
 const kept = new Map<string, unknown>()

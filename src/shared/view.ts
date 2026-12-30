@@ -49,6 +49,8 @@ export interface Toast {
 
 export interface View {
   projectDir: string | null
+  /** The saved session this view was opened from, for the time before `info` says it. */
+  file: string | null
   items: Item[]
   tools: Record<string, ToolState>
   running: boolean
@@ -79,6 +81,7 @@ export type ViewEvent = SessionEvent | { type: 'toast-gone'; id: number }
 
 export const initialView: View = {
   projectDir: null,
+  file: null,
   items: [],
   tools: {},
   running: false,
@@ -118,7 +121,7 @@ export function reduce(view: View, event: ViewEvent, now: number = Date.now()): 
         toasts: view.toasts,
       }
     case 'project':
-      return { ...view, projectDir: event.dir }
+      return { ...view, projectDir: event.dir, file: event.file ?? null }
     case 'wake':
       // What the old process put on screen goes; the new one sends its own.
       return { ...view, statuses: {}, widgets: {}, queue: initialView.queue, dialogs: [], retry: null, compacting: false, exit: null }
