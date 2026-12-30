@@ -36,8 +36,13 @@ export function piVersion(): string {
   return manifest.version
 }
 
+let usableNode = ''
+
 /** Fails with a message the user can act on when the Node that would run pi is missing or too old. */
 export function checkNode(node: string): Promise<void> {
+  // Asked once. A process for it before every session would keep the one on screen there for longer, and
+  // whatever was typed meanwhile would go to it.
+  if (node === usableNode) return Promise.resolve()
   return new Promise((resolve, reject) => {
     execFile(node, ['--version'], { windowsHide: true }, (error, stdout) => {
       const match = /^v(\d+)\.(\d+)/.exec(stdout?.trim() ?? '')
@@ -46,6 +51,7 @@ export function checkNode(node: string): Promise<void> {
       if (major < 22 || (major === 22 && minor < 19)) {
         return reject(new Error(`pi needs Node 22.19 or newer, found ${stdout.trim()}.`))
       }
+      usableNode = node
       resolve()
     })
   })
