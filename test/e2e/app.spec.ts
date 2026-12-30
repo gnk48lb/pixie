@@ -368,6 +368,9 @@ test('goes straight to a saved session, with nothing else shown on the way', asy
   await launch()
   await newSessionButton().click()
   await expect(page.getByText('What should pi do in 笔记工具 notes?')).toBeVisible({ timeout: 40_000 })
+  // The list of saved sessions may still be on its way.
+  const saved = sessions().getByRole('button', { name: /导出用的什么编码/ })
+  await expect(saved).toBeVisible({ timeout: 40_000 })
 
   // Notes what is on screen after every change, however briefly it stays.
   await page.evaluate(() => {
@@ -384,7 +387,7 @@ test('goes straight to a saved session, with nothing else shown on the way', asy
     new MutationObserver(note).observe(document.body, { childList: true, subtree: true, characterData: true })
     Object.assign(window, { seen })
   })
-  await sessions().getByRole('button', { name: /导出用的什么编码/ }).click()
+  await saved.click()
   await expect(conversation().getByText('用的是')).toBeVisible({ timeout: 40_000 })
 
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen)
