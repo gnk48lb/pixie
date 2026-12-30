@@ -148,6 +148,8 @@ export type SessionEvent =
 export interface StartupInfo {
   recents: string[]
   piVersion: string
+  /** The sessions as they were last listed, to show until they are listed again. */
+  saved: SavedSession[]
 }
 
 /** Events of one open session. */
@@ -181,6 +183,11 @@ export interface PincersApi {
   /** Starts a new session in the folder. */
   openProject(dir: string): Promise<OpenResult>
   listSessions(): Promise<SavedSession[]>
+  /**
+   * Deletes a session from the last list, file and all. One at work is refused. Returns the open
+   * sessions that were closed for it.
+   */
+  deleteSession(file: string): Promise<string[]>
   /** Opens a session from the last list. One that is already open is returned as it is. */
   openSaved(file: string): Promise<OpenResult>
   /** Says which session is on screen; the others may be put to sleep. */

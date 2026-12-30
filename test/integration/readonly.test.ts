@@ -51,10 +51,11 @@ async function useEverything(): Promise<void> {
   await resumed.session.loadHistory()
   await resumed.session.close()
 
-  const listed = await listSavedSessions({
+  const { sessions: listed } = await listSavedSessions({
     node: process.execPath,
     helper: join(repo, 'src', 'helpers', 'list-sessions.mjs'),
-    pi: join(repo, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'index.js'),
+    pi: join(repo, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist'),
+    cache: join(box.root, 'sessions-cache.json'),
     env: box.env,
   })
   expect(listed.length).toBeGreaterThan(0)

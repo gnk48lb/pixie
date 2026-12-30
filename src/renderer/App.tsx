@@ -9,7 +9,7 @@ import { StartScreen } from './components/StartScreen.tsx'
 import { TitleBar } from './components/TitleBar.tsx'
 import { Toasts } from './components/Toasts.tsx'
 import { useFileDrop, useImages } from './images.ts'
-import { activeView, focusComposer, openFolder, refreshSaved, reportError, SessionContext, useWorkspace } from './store.ts'
+import { activeView, focusComposer, openFolder, refreshSaved, reportError, SessionContext, showCached, useWorkspace } from './store.ts'
 
 function Session({ id, view }: { id: string; view: View }) {
   const images = useImages(id)
@@ -103,6 +103,7 @@ export function App() {
   useEffect(() => {
     window.pincers.startup().then((info) => {
       setStartup(info)
+      showCached(info.saved)
       refreshSaved()
     }, reportError)
   }, [])

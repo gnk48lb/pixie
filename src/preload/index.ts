@@ -19,6 +19,7 @@ const api: PincersApi = {
   pickFolder: call('pickFolder'),
   openProject: call('openProject'),
   listSessions: call('listSessions'),
+  deleteSession: call('deleteSession'),
   openSaved: call('openSaved'),
   activate: call('activate'),
   send: call('send'),

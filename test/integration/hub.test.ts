@@ -1,5 +1,5 @@
 /** Several sessions at once, against real pi processes. */
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type HubOptions, SessionHub } from '../../src/main/hub.ts'
@@ -138,12 +138,13 @@ describe('saved sessions', () => {
   const options = () => ({
     node: process.execPath,
     helper: join(repo, 'src', 'helpers', 'list-sessions.mjs'),
-    pi: join(repo, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'index.js'),
+    pi: join(repo, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist'),
+    cache: join(box.root, 'sessions-cache.json'),
     env: box.env,
   })
 
   it('lists what pi has saved, newest first', async () => {
-    expect(await listSavedSessions(options())).toEqual([])
+    expect((await listSavedSessions(options())).sessions).toEqual([])
     const { hub, answered } = start()
     box.model.queue({ text: 'One.' }, { text: 'Two.' })
     const first = hub.open(box.project, [])
@@ -153,10 +154,32 @@ describe('saved sessions', () => {
     await hub.send(second, 'the newer question', [], 'steer')
     await answered(second, 'Two.')
 
-    const listed = await listSavedSessions(options())
+    const { sessions: listed } = await listSavedSessions(options())
     expect(listed.map((session) => session.title)).toEqual(['the newer question', 'the older question'])
     expect(listed[0]!.dir).toBe(box.project)
     expect(hub.find(listed[0]!.file)).toEqual({ session: second, dir: box.project })
+  })
+
+  it('closes an idle session so its file can be deleted, and not one at work', async () => {
+    const { hub, view, answered } = start()
+    box.model.queue({ text: 'Done.' })
+    const session = hub.open(box.project, [])
+    await hub.send(session, 'remember this', [], 'steer')
+    await answered(session, 'Done.')
+    const file = view(session).info!.sessionFile!
+
+    box.model.queue({ text: 'Slow.', delayMs: 3000 })
+    await hub.send(session, 'take your time', [], 'steer')
+    await expect.poll(() => hub.busy).toBe(1)
+    await expect(hub.forget(file)).rejects.toThrow('still working')
+
+    await answered(session, 'Slow.')
+    await expect.poll(() => hub.busy).toBe(0)
+    expect(await hub.forget(file)).toEqual([session])
+    expect(hub.find(file)).toBeNull()
+    expect(hub.processes).toBe(0)
+    rmSync(file)
+    expect((await listSavedSessions(options())).sessions).toEqual([])
   })
 
   it('follows a session folder set in pi’s settings', async () => {
@@ -173,7 +196,7 @@ describe('saved sessions', () => {
     await hub.send(session, 'store this', [], 'steer')
     await answered(session, 'Stored.')
 
-    const listed = await listSavedSessions(options())
+    const { sessions: listed } = await listSavedSessions(options())
     expect(listed.map((each) => each.title)).toEqual(['store this'])
     expect(listed[0]!.file.startsWith(elsewhere)).toBe(true)
   })

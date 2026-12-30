@@ -12,6 +12,8 @@ export interface Row {
   /** Set for an open session, which is switched to. A saved one is opened by `file`. */
   session: string | null
   file: string | null
+  /** It is in pi's list, so its file is there to delete. */
+  deletable: boolean
 }
 
 export interface Group {
@@ -38,6 +40,25 @@ export function firstMessage(view: View): string | null {
   return item?.kind === 'user' ? item.text.replace(/\s+/g, ' ').trim().slice(0, 120) || null : null
 }
 
+/**
+ * Everything the list takes from the open sessions, in one string. While a reply streams in, this
+ * stays the same and the list, which may be long, is left alone.
+ */
+export function openSummary(open: ReadonlyMap<string, View>): string {
+  return JSON.stringify(
+    [...open].map(([session, view]) => [
+      session,
+      view.projectDir,
+      view.info?.sessionFile,
+      view.info?.sessionName,
+      stateOf(view),
+      firstMessage(view),
+      view.items.length === 0,
+      view.loading,
+    ]),
+  )
+}
+
 export function sidebarGroups(
   saved: SavedSession[],
   open: ReadonlyMap<string, View>,
@@ -62,12 +83,13 @@ export function sidebarGroups(
       state,
       session,
       file,
+      deletable: stored !== undefined,
       dir: view.projectDir,
     })
   }
   for (const each of saved) {
     if (shown.has(each.file)) continue
-    rows.push({ key: each.file, title: each.title, modified: each.modified, state: 'idle', session: null, file: each.file, dir: each.dir })
+    rows.push({ key: each.file, title: each.title, modified: each.modified, state: 'idle', session: null, file: each.file, deletable: true, dir: each.dir })
   }
 
   const newestFirst = (a: Row, b: Row) => (b.modified ?? Infinity) - (a.modified ?? Infinity) || 0

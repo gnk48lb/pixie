@@ -169,6 +169,24 @@ export class SessionHub {
     })
   }
 
+  /**
+   * Closes the sessions that have this file, so that it can be deleted, and says which they were.
+   * One that is at work is not closed: the person has to stop it first.
+   */
+  async forget(file: string): Promise<string[]> {
+    const key = pathKey(file)
+    const open = [...this.sessions.values()].filter((each) => each.file !== null && pathKey(each.file) === key)
+    if (open.some(({ process, pending }) => pending > 0 || process?.busy || process?.waiting)) {
+      throw new Error('This session is still working. Stop it first.')
+    }
+    for (const each of open) {
+      this.sessions.delete(each.id)
+      if (this.active === each.id) this.active = null
+    }
+    await Promise.all(open.map((each) => this.drop(each)))
+    return open.map((each) => each.id)
+  }
+
   async closeAll(): Promise<void> {
     for (const open of this.sessions.values()) void this.drop(open)
     this.sessions.clear()

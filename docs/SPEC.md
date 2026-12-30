@@ -21,6 +21,7 @@ Pincers 只读取 pi 的配置，只用 pi 的通用接口（RPC 协议和扩展
 Pincers 自己不写 `%USERPROFILE%\.pi\agent`，也不写项目里的 `.pi\`。
 
 - 不装扩展、skill、预设，不修改 `settings.json`。
+- 唯一例外：用户在侧栏里删除会话并确认后，删掉那一个会话文件。只删会话目录下、列表里有的 `.jsonl`。
 - 不调用 RPC 的 `set_steering_mode`、`set_follow_up_mode`、`set_auto_compaction`、`set_auto_retry`：实测这四个会写 `settings.json`。
 - Pincers 自己的数据（窗口状态、最近的文件夹、信任决定）放 `%APPDATA%\pincers\`。
 - 要读 pi 的文件时直接读 JSON，不调用会加锁或建目录的 pi 函数。
@@ -78,13 +79,15 @@ Pincers 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每�
 | 上下文圆环 | `get_session_stats` 的 `contextUsage` |
 | `/` 菜单 | `get_commands` |
 | 标题菜单 | `set_session_name` `new_session` `fork` `get_fork_messages` `export_html` `compact` |
-| 会话列表 | RPC 没有对应命令，用 pi 导出的 `SessionManager.listAll`（只读），在单独的 Node 进程里跑（`src/helpers/`），不把 pi 装进 Electron 主进程 |
+| 会话列表 | RPC 没有对应命令，用 pi 的 `SessionManager.listAll`（只读），在单独的 Node 进程里跑（`src/helpers/`），不把 pi 装进 Electron 主进程。直接导入 `core/session-manager.js` 而不是 `dist/index.js`（启动少开一千多个文件），升级内置 pi 时要核对 |
 
 - 扩展界面请求：`select` `confirm` `input` `editor` 必须显示出来并回应（对话底部的卡片，不自动聚焦任何按钮），否则 agent 一直等；`notify` 做提示条；`setStatus` 放底部状态行（文字带 ANSI 颜色码，要处理）；`setWidget` 放输入框上方。
 - 项目信任：RPC 模式不会询问。pi 能自己决定时（存过决定，或设置里是 always / never）照 pi 的；需要问的时候由 Pincers 弹窗，按结果传 `--approve` 或 `--no-approve`，决定只记在 Pincers 自己的数据里。
 - 进程：一个空闲 pi 进程约 100 MB。关窗口时先关 stdin，超时再结束进程。意外退出时显示提示和 stderr 末尾，可以接着原会话重启。
 - 多会话：打开的会话各有一个进程，互不打断。不在屏幕上、没在运行、没在等回答的进程，超过 10 分钟没用或超过 3 个就关掉，下次用到时带 `--session` 接着原会话启动。同一个会话文件在 Pincers 里只开一个进程。
 - pi 不给会话文件加锁：终端和 Pincers 同时开同一个会话会让会话树分叉。
+- 会话列表缓存在 `%APPDATA%\pincers\sessions-cache.json`（含标题，即第一条消息，只在本机）。启动先显示缓存，再只重读修改时间或大小变了的文件。每次读列表往 `sessions.log` 记一行条数和耗时。
+- 删除会话：正在运行或等回答的不给删；删之前先关掉它空闲的 pi 进程。终端里的 pi 如果还开着这个会话，之后写入时可能把文件重新建出来。
 - 内置终端：界面能往用户的 shell 里打字，这是终端本来的用处，但也意味着渲染进程一旦被攻破就能执行命令，上面关于渲染的几条更要守住。shell 在项目文件夹里启动，内置的 `pi` 接在 `PATH` 末尾（用户自己装的优先），关窗口时结束。
 - 改动面板：用用户装的 git 读，不写仓库（连 index 也不刷新）。仓库自带配置能让 git 执行的东西全部关掉：fsmonitor、hooks、过滤器、textconv、外部 diff、进子模块、按需拉取。用户全局配置里的过滤器（如 git-lfs）照常。
 - 环境：需要 Git Bash（pi 的 `bash` 工具要用）。
@@ -105,6 +108,7 @@ Pincers 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每�
 - 切换会话、换文件夹、新建会话都不打断别的会话。关窗口时还有会话在运行或压缩上下文，要先确认，默认继续运行。
 - 输入框：回车发送，Shift+回车换行；运行中回车是插话，Alt+回车排队；中文输入法组词时的回车不发送；可以粘贴和拖入图片。
 - 系统开了“减少动画”时，以上动画都停掉。
+- 删除会话：侧栏行上的「…」或右键，弹确认框，删了不能恢复。
 - 终端和改动面板是右侧的卡片，两个都开时改动在上、终端在下，左边缘可拖宽；打开时标题栏按钮是蓝底。快捷键 Ctrl+`（终端）、Ctrl+Shift+D（改动）。
 - 终端：每个项目文件夹一个，Windows 上用 PowerShell 7，没装就用系统自带的。收起面板不结束 shell。
 - 改动面板：列出和上次提交的差异（含未跟踪文件），工具调用结束、终端输出停下、窗口重新拿到焦点时自动刷新。

@@ -102,14 +102,38 @@ window.addEventListener('focus', () => {
   if (Date.now() - listedAt > 10_000) refreshSaved()
 })
 
-async function show(request: Promise<OpenResult>): Promise<void> {
+async function show(request: Promise<OpenResult>): Promise<boolean> {
   const result = await request
   if (result.ok) activate(result.session)
   else if (result.error) reportError(result.error)
+  return result.ok
 }
 
 export async function openSaved(file: string): Promise<void> {
-  await show(window.pincers.openSaved(file)).catch(reportError)
+  const shown = await show(window.pincers.openSaved(file)).catch(reportError)
+  // The list may be an old one, with a session that is gone.
+  if (!shown) refreshSaved()
+}
+
+/** Shows the last list while the sessions are being listed. */
+export function showCached(saved: SavedSession[]): void {
+  if (state.saved.length === 0) update({ saved })
+}
+
+export async function deleteSession(file: string): Promise<void> {
+  try {
+    const closed = await window.pincers.deleteSession(file)
+    const dir = activeView(state).projectDir
+    const onScreen = state.active !== null && closed.includes(state.active)
+    const views = new Map(state.views)
+    for (const id of closed) views.delete(id)
+    update({ views, saved: state.saved.filter((each) => each.file !== file), ...(onScreen && { active: null }) })
+    // In place of the deleted conversation comes an empty one in the same folder.
+    if (onScreen && dir) await openFolder(dir)
+  } catch (error) {
+    reportError(error)
+  }
+  refreshSaved()
 }
 
 export function focusComposer(): void {

@@ -5,7 +5,7 @@
  * Set PINCERS_E2E_APP to the path of a packaged Pincers executable to run the same tests against it.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron, type ElectronApplication, expect, type Page, test } from '@playwright/test'
@@ -336,7 +336,7 @@ test('lists saved sessions after a restart and reopens one with its history', as
   await expect(conversation().getByText('导出用的什么编码？')).toBeVisible({ timeout: 40_000 })
   await expect(conversation().getByRole('button', { name: 'Read a file' })).toBeVisible()
   await expect(conversation().getByText('没有 BOM。')).toBeVisible()
-  await expect(group.getByRole('button')).toHaveCount(1)
+  await expect(group.getByRole('listitem')).toHaveCount(1)
 
   // Another model, chosen for this session only.
   await page.getByRole('button', { name: /Mock Model · mock/ }).click()
@@ -426,4 +426,51 @@ test('shows what changed and runs a terminal in the project folder', async () =>
   await expect(screen).toContainText('1.12.0')
   await page.getByRole('button', { name: 'Close changes' }).click()
   await expect(changes).toHaveCount(0)
+})
+
+test('deletes saved sessions for good, the one on screen too', async () => {
+  const files = () => readdirSync(join(box.agent, 'sessions'), { recursive: true }).filter((name) => String(name).endsWith('.jsonl'))
+  await openProject()
+  box.model.queue({ text: '第一个回答。' }, { text: '第二个回答。' })
+  await say('第一个问题')
+  await expect(conversation().getByText('第一个回答。')).toBeVisible()
+  await newSessionButton().click()
+  // Until pi has started for it, the box on screen is still the first session's.
+  await expect(page.getByText('What should pi do in 笔记工具 notes?')).toBeVisible({ timeout: 40_000 })
+  await say('第二个问题')
+  await expect(conversation().getByText('第二个回答。')).toBeVisible()
+  const group = sessions().getByRole('region', { name: '笔记工具 notes' })
+  const rows = group.getByRole('listitem')
+  await expect(rows).toHaveCount(2)
+  expect(files()).toHaveLength(2)
+
+  // One that is not on screen, by the right mouse button.
+  await rows.filter({ hasText: '第一个问题' }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Delete session?' })
+  await expect(dialog).toContainText('“第一个问题” will be permanently deleted.')
+  await shot('11-delete')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  expect(files()).toHaveLength(2)
+
+  await rows.filter({ hasText: '第一个问题' }).hover()
+  await rows.filter({ hasText: '第一个问题' }).getByRole('button', { name: 'Session options' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await dialog.getByRole('button', { name: 'Delete' }).click()
+  await expect(rows).toHaveCount(1)
+  await expect.poll(files).toHaveLength(1)
+  await expect(conversation().getByText('第二个回答。')).toBeVisible()
+
+  // The one on screen: an empty session takes its place.
+  await rows.first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await dialog.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByText('What should pi do in 笔记工具 notes?')).toBeVisible({ timeout: 40_000 })
+  await expect.poll(files).toHaveLength(0)
+
+  await app.close()
+  await launch()
+  await expect(page.getByRole('button', { name: 'Open a project folder' })).toBeVisible()
+  await expect(sessions().getByRole('listitem')).toHaveCount(0)
 })

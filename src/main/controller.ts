@@ -1,6 +1,8 @@
 /** Answers the renderer's requests. The sessions themselves are the hub's. */
 import { existsSync, statSync } from 'node:fs'
-import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent, shell } from 'electron'
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent, shell } from 'electron'
 import type {
   DialogAnswer,
   ImageAttachment,
@@ -18,7 +20,7 @@ import { SessionHub } from './hub.ts'
 import { checkNode, launch, piVersion, sessionLister, shimDir } from './launch.ts'
 import { piEnv } from './pi/env.ts'
 import { needsTrustQuestion, pathKey } from './pi/trust.ts'
-import { listSavedSessions } from './sessions.ts'
+import { cachedSessions, isSessionFile, listSavedSessions, logListing } from './sessions.ts'
 import type { Store } from './store.ts'
 import { Terminals } from './terminals.ts'
 
@@ -51,8 +53,12 @@ export class Controller {
   })
   /** Folders the user picked or opened before; the renderer cannot start pi anywhere else. */
   private allowed = new Set<string>()
-  /** The sessions last listed, by file. Only these can be opened. */
+  /** The sessions last listed, by file. Only these can be opened or deleted. */
   private listed = new Map<string, SavedSession>()
+  /** The folder pi keeps the listed sessions in. */
+  private sessionRoot = ''
+  /** Files deleted here, which a listing that was already running might still report. */
+  private deleted = new Set<string>()
   /** Saved sessions on their way to being opened, by file. */
   private opening = new Map<string, Promise<OpenResult>>()
   /** Answers to the trust question given while Pincers is running, by folder. */
@@ -72,6 +78,7 @@ export class Controller {
       pickFolder: () => this.pickFolder(),
       openProject: (dir) => this.openProject(dir),
       listSessions: () => this.listSessions(),
+      deleteSession: (file) => this.deleteSession(file),
       openSaved: (file) => this.openSaved(file),
       activate: async (session) => this.hub.activate(typeof session === 'string' ? session : null),
       send: (session, text, images, mode) => this.send(session, text, images, mode),
@@ -144,7 +151,19 @@ export class Controller {
     await this.close()
     const recents = this.store.recents
     for (const dir of recents) this.allowed.add(pathKey(dir))
-    return { recents, piVersion: piVersion() }
+    // Reading the sessions can take long after a restart of the computer; the last list is shown meanwhile.
+    const cached = cachedSessions(this.sessionCache())
+    this.remember(cached)
+    return { recents, piVersion: piVersion(), saved: cached.sessions }
+  }
+
+  private sessionCache(): string {
+    return join(app.getPath('userData'), 'sessions-cache.json')
+  }
+
+  private remember({ sessions, root }: { sessions: SavedSession[]; root: string }): void {
+    this.listed = new Map(sessions.map((session) => [session.file, session]))
+    this.sessionRoot = root
   }
 
   private async pickFolder(): Promise<string | null> {
@@ -164,9 +183,28 @@ export class Controller {
   }
 
   private async listSessions(): Promise<SavedSession[]> {
-    const sessions = await listSavedSessions({ node: launch().node, ...sessionLister(), env: piEnv() })
-    this.listed = new Map(sessions.map((session) => [session.file, session]))
-    return sessions
+    const { sessions, root, stats } = await listSavedSessions({
+      node: launch().node,
+      ...sessionLister(),
+      env: piEnv(),
+      cache: this.sessionCache(),
+    })
+    logListing(join(app.getPath('userData'), 'sessions.log'), stats)
+    const current = sessions.filter((session) => !this.deleted.has(session.file))
+    this.remember({ sessions: current, root })
+    return current
+  }
+
+  /** Deletes a saved session's file for good. Returns the open sessions that were closed for it. */
+  private async deleteSession(file: string): Promise<string[]> {
+    const session = typeof file === 'string' ? this.listed.get(file) : undefined
+    if (!session || !isSessionFile(session.file, this.sessionRoot)) throw new Error('Unknown session')
+    const closed = await this.hub.forget(session.file)
+    this.queue = this.queue.filter((batch) => !closed.includes(batch.session))
+    await rm(session.file, { force: true })
+    this.deleted.add(session.file)
+    this.listed.delete(session.file)
+    return closed
   }
 
   private async openSaved(file: string): Promise<OpenResult> {
@@ -175,6 +213,8 @@ export class Controller {
     // pi does not lock session files: two processes writing one would split its history.
     const already = this.hub.find(session.file)
     if (already) return { ok: true, ...already }
+    // pi would silently start an empty session in place of a file that is gone.
+    if (!existsSync(session.file)) return { ok: false, error: 'This session’s file no longer exists.' }
     // A second click while the first is still opening must not start a second process.
     let pending = this.opening.get(session.file)
     if (!pending) {
