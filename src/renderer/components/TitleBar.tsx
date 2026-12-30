@@ -35,6 +35,8 @@ function IconButton({ label, title = label, pressed, panel, onClick, children }:
 
 interface Props {
   view: View
+  /** What the saved list calls the session on screen, shown until its history has arrived. */
+  savedTitle: string | undefined
   sidebar: boolean
   onToggleSidebar: () => void
   /** A session that is neither on screen nor in a visible list has a question open. */
@@ -45,7 +47,7 @@ interface Props {
   onToggleChanges: () => void
 }
 
-export function TitleBar({ view, sidebar, onToggleSidebar, waiting, terminal, onToggleTerminal, changes, onToggleChanges }: Props) {
+export function TitleBar({ view, savedTitle, sidebar, onToggleSidebar, waiting, terminal, onToggleTerminal, changes, onToggleChanges }: Props) {
   return (
     <header
       className="titlebar flex h-[36px] shrink-0 items-center pl-[15px] text-[#b4b2ad]"
@@ -70,7 +72,7 @@ export function TitleBar({ view, sidebar, onToggleSidebar, waiting, terminal, on
       </div>
       {view.projectDir && (
         <span className="min-w-0 truncate pl-[18px] text-fg" title={view.projectDir}>
-          {view.info?.sessionName ?? firstMessage(view) ?? folderName(view.projectDir)}
+          {view.info?.sessionName ?? firstMessage(view) ?? savedTitle ?? folderName(view.projectDir)}
         </span>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-[3px] pl-3">

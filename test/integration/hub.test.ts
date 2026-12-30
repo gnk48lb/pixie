@@ -124,6 +124,8 @@ describe('session hub', () => {
     expect(hub.find(file)).toBeNull()
     const resumed = hub.open(box.project, [], file)
     expect(view(resumed).loading).toBe(true)
+    // Said at once, not when pi has started, so the list can tell which saved session this is.
+    expect(view(resumed)).toMatchObject({ file, info: null })
     await until(() => !view(resumed).loading)
     expect(said(resumed)).toEqual(['remember this', 'Remembered.'])
   })

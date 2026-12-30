@@ -102,10 +102,25 @@ window.addEventListener('focus', () => {
   if (Date.now() - listedAt > 10_000) refreshSaved()
 })
 
+/** The answer to opening a session comes a frame before its first events do. */
+function arrived(session: string): Promise<void> {
+  if (state.views.has(session)) return Promise.resolve()
+  return new Promise((resolve) => {
+    const stop = subscribe(() => {
+      if (!state.views.has(session)) return
+      stop()
+      resolve()
+    })
+  })
+}
+
 async function show(request: Promise<OpenResult>): Promise<boolean> {
   const result = await request
-  if (result.ok) activate(result.session)
-  else if (result.error) reportError(result.error)
+  if (result.ok) {
+    // Switching before there is anything to show would put the start screen up for that frame.
+    await arrived(result.session)
+    activate(result.session)
+  } else if (result.error) reportError(result.error)
   return result.ok
 }
 

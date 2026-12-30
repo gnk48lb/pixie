@@ -357,6 +357,44 @@ test('lists saved sessions after a restart and reopens one with its history', as
   expect(readFileSync(join(box.agent, 'settings.json'), 'utf8')).toBe(SETTINGS)
 })
 
+test('goes straight to a saved session, with nothing else shown on the way', async () => {
+  await openProject()
+  box.model.queue({ text: '用的是 `utf-8`。' })
+  await say('导出用的什么编码？')
+  await expect(conversation().getByText('用的是')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
+  await app.close()
+
+  await launch()
+  await newSessionButton().click()
+  await expect(page.getByText('What should pi do in 笔记工具 notes?')).toBeVisible({ timeout: 40_000 })
+
+  // Notes what is on screen after every change, however briefly it stays.
+  await page.evaluate(() => {
+    const seen: string[] = []
+    const note = () => {
+      const now = JSON.stringify({
+        rows: [...document.querySelectorAll('nav li > button:first-child')].map((row) => row.getAttribute('title')),
+        title: document.querySelector('header span[title]')?.textContent ?? '',
+        start: /Open a project folder|Starting pi/.test(document.querySelector('main')?.textContent ?? ''),
+      })
+      if (seen.at(-1) !== now) seen.push(now)
+    }
+    note()
+    new MutationObserver(note).observe(document.body, { childList: true, subtree: true, characterData: true })
+    Object.assign(window, { seen })
+  })
+  await sessions().getByRole('button', { name: /导出用的什么编码/ }).click()
+  await expect(conversation().getByText('用的是')).toBeVisible({ timeout: 40_000 })
+
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen)
+  expect(seen.map((each) => JSON.parse(each) as unknown)).toEqual([
+    { rows: ['New session', '导出用的什么编码？'], title: '笔记工具 notes', start: false },
+    // The empty session that was left goes, and the saved one stays the one row it was.
+    { rows: ['导出用的什么编码？'], title: '导出用的什么编码？', start: false },
+  ])
+})
+
 test('asks before trusting a folder that brings its own pi files', async () => {
   mkdirSync(join(box.project, '.pi'))
   writeFileSync(join(box.project, '.pi', 'settings.json'), '{}')

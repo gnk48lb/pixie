@@ -28,6 +28,9 @@ function dirKey(dir: string): string {
   return /^([a-z]:|\\\\)/i.test(trimmed) ? trimmed.toLowerCase() : trimmed
 }
 
+/** pi takes a moment to report it; until then a saved session is known by the file it was opened from. */
+export const fileOf = (view: View): string | null => view.info?.sessionFile ?? view.file
+
 function stateOf(view: View): Row['state'] {
   if (view.exit) return 'failed'
   if (view.dialogs.length > 0) return 'waiting'
@@ -49,7 +52,7 @@ export function openSummary(open: ReadonlyMap<string, View>): string {
     [...open].map(([session, view]) => [
       session,
       view.projectDir,
-      view.info?.sessionFile,
+      fileOf(view),
       view.info?.sessionName,
       stateOf(view),
       firstMessage(view),
@@ -70,7 +73,7 @@ export function sidebarGroups(
   const shown = new Set<string>()
   for (const [session, view] of open) {
     if (!view.projectDir) continue
-    const file = view.info?.sessionFile ?? null
+    const file = fileOf(view)
     const stored = file ? byFile.get(file) : undefined
     const state = stateOf(view)
     // A new session that was left without a word is not worth a row.

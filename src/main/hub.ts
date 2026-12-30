@@ -81,7 +81,7 @@ export class SessionHub {
       usedAt: Date.now(),
     }
     this.sessions.set(open.id, open)
-    this.options.emit(open.id, [{ type: 'project', dir }])
+    this.options.emit(open.id, [{ type: 'project', dir, file: resume }])
     this.start(open, resume)
     return open.id
   }
@@ -148,11 +148,12 @@ export class SessionHub {
   async restart(id: string): Promise<void> {
     const open = this.get(id)
     await this.drop(open)
+    const file = saved(open)
     this.options.emit(id, [
       { type: 'clear', scope: 'all' },
-      { type: 'project', dir: open.dir },
+      { type: 'project', dir: open.dir, file },
     ])
-    this.start(open, saved(open))
+    this.start(open, file)
   }
 
   /** Puts processes that nothing is happening in to sleep. */

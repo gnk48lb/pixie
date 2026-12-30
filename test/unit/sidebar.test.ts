@@ -34,6 +34,19 @@ describe('sidebarGroups', () => {
     ])
   })
 
+  it('shows a saved session being opened as the one row it was, before pi has reported anything', () => {
+    const list = [saved('/s/a.jsonl', '/code/notes', 10, 'old question'), saved('/s/b.jsonl', '/code/budget', 20, 'totals')]
+    const opening = [{ type: 'project', dir: '/code/notes', file: '/s/a.jsonl' } as const, { type: 'loading', loading: true } as const]
+    const open = new Map([['s1', opening.reduce(reduce, initialView)]])
+    const groups = sidebarGroups(list, open, 's1')
+    // Its folder stays where it was, too.
+    expect(titles(groups)).toEqual([
+      ['budget', ['totals']],
+      ['notes', ['old question']],
+    ])
+    expect(groups[1]!.rows[0]).toMatchObject({ session: 's1', file: '/s/a.jsonl', modified: 10, deletable: true })
+  })
+
   it('leaves out an empty new session once it is not on screen', () => {
     const open = new Map([['s1', view('/code/notes')]])
     expect(titles(sidebarGroups([], open, 's1'))).toEqual([['notes', ['New session']]])
