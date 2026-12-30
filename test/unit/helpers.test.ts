@@ -116,6 +116,7 @@ describe('a date and time', () => {
     const at = new Date(2026, 11, 28, 19, 33).getTime()
     expect(formatDateTime(at, 'zh-CN')).toBe('2026年12月28日 19:33')
     expect(formatDateTime(at, 'zh-TW')).toBe('2026年12月28日 19:33')
+    expect(formatDateTime(at, 'en-US')).toBe('December 28, 2026 at 19:33')
   })
 })
 

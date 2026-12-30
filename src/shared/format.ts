@@ -62,7 +62,16 @@ export function formatAgo(ms: number): string {
  * Electron writes English whatever language the system is in.
  */
 export const formatDateTime = (at: number, language: string): string =>
-  new Intl.DateTimeFormat(language, { dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23' }).format(at)
+  // The parts are listed rather than `dateStyle: 'long'`, which turns into digits only for some languages
+  // once the clock is chosen.
+  new Intl.DateTimeFormat(language, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(at)
 
 /** Pincers shows no money: amounts such as `$0.0004` are taken out of the lines extensions put in the status row. */
 export function withoutAmounts(text: string): string {
