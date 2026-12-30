@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { useHighlight } from '../highlight.ts'
-import { reportError } from '../store.ts'
+import { useCopy } from '../useCopy.ts'
 import { CheckIcon, CopyIcon } from './icons.tsx'
 
 /** The text of code with syntax colors where the language is known. */
@@ -24,13 +23,7 @@ export function Highlighted({ code, lang }: { code: string; lang: string | undef
 }
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
-  const copy = () => {
-    navigator.clipboard.writeText(text).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    }, reportError)
-  }
+  const [copied, copy] = useCopy(text)
   return (
     <button
       aria-label="Copy code"

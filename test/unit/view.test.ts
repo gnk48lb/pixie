@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionEvent } from '../../src/shared/protocol.ts'
-import { buildSegments } from '../../src/shared/segments.ts'
+import { buildSegments, buildTurns } from '../../src/shared/segments.ts'
 import { initialView, reduce, streamingTokens, type View } from '../../src/shared/view.ts'
 
 const apply = (events: SessionEvent[], view: View = initialView) =>
@@ -121,5 +121,29 @@ describe('segments', () => {
       { type: 'assistant-end', blocks: [], stopReason: 'error', error: '401 invalid key', outputTokens: 0 },
     ])
     expect(buildSegments(view.items)).toMatchObject([{ type: 'error', text: '401 invalid key' }])
+  })
+})
+
+describe('turns', () => {
+  it('reads all that follows a message of the person as one reply, with what to copy and when it was', () => {
+    const view = apply([
+      { type: 'user', text: 'go', images: [], at: 10 },
+      {
+        type: 'assistant-end',
+        blocks: [{ kind: 'text', text: 'Looking.\n' }, { kind: 'tool', toolCallId: 'c1', name: 'bash', args: {} }],
+        stopReason: 'toolUse',
+        outputTokens: 1,
+        at: 20,
+      },
+      { type: 'assistant-end', blocks: [{ kind: 'thinking', text: 'hm' }, { kind: 'text', text: 'Done.' }], stopReason: 'stop', outputTokens: 1, at: 30 },
+      { type: 'user', text: 'again', images: [], at: 40 },
+      { type: 'custom', label: 'note', text: 'from an extension' },
+    ])
+    expect(buildTurns(view.items)).toMatchObject([
+      { type: 'user', text: 'go', at: 10 },
+      { type: 'reply', text: 'Looking.\n\nDone.', at: 30, answered: true, segments: [{ type: 'text' }, { type: 'group' }, { type: 'text' }] },
+      { type: 'user', text: 'again', at: 40 },
+      { type: 'reply', text: '', answered: false, segments: [{ type: 'custom' }] },
+    ])
   })
 })

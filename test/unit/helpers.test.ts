@@ -3,7 +3,7 @@ import { createLineSplitter } from '../../src/main/pi/jsonl.ts'
 import { piEnv } from '../../src/main/pi/env.ts'
 import { stripAnsi } from '../../src/shared/ansi.ts'
 import { parseChecklist } from '../../src/shared/checklist.ts'
-import { formatCount, formatElapsed, withoutAmounts } from '../../src/shared/format.ts'
+import { formatAgo, formatCount, formatElapsed, withoutAmounts } from '../../src/shared/format.ts'
 import { diffCounts, displayPath, groupSummary, parseDiff, runningLabel, toolTitle } from '../../src/shared/tools.ts'
 
 describe('record framing', () => {
@@ -98,6 +98,16 @@ describe('numbers', () => {
       '12.3k',
       '272k',
     ])
+  })
+})
+
+describe('how long ago', () => {
+  it('is said in words, in the largest unit that fits', () => {
+    const ago = (seconds: number) => formatAgo(seconds * 1000)
+    const day = 86_400
+    expect([ago(5), ago(60), ago(3599), ago(3600), ago(4 * day), ago(14 * day), ago(70 * day), ago(800 * day)]).toEqual(
+      ['just now', '1 minute ago', '59 minutes ago', '1 hour ago', '4 days ago', '2 weeks ago', '2 months ago', '2 years ago'],
+    )
   })
 })
 

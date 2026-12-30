@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, Menu, screen, session } from 'electron'
+import { app, BrowserWindow, Menu, nativeTheme, screen, session } from 'electron'
+import { contextItems } from './contextMenu.ts'
 import { Controller } from './controller.ts'
 import { type Bounds, Store } from './store.ts'
 
@@ -47,6 +48,11 @@ function createWindow(): BrowserWindow {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event, url) => {
     if (url !== window.webContents.getURL()) event.preventDefault()
+  })
+
+  window.webContents.on('context-menu', (_event, params) => {
+    const items = contextItems(params)
+    if (items.length > 0) Menu.buildFromTemplate(items).popup({ window })
   })
 
   // There is no application menu, so the few shortcuts worth keeping live here.
@@ -102,6 +108,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit())
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null)
+    // Menus and dialogs the system draws are dark, like the window.
+    nativeTheme.themeSource = 'dark'
     const allowed = (permission: string) => permission === 'clipboard-sanitized-write'
     session.defaultSession.setPermissionRequestHandler((_contents, permission, done) => done(allowed(permission)))
     session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowed(permission))

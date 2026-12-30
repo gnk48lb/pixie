@@ -99,15 +99,22 @@ export const CloseIcon = ({ size = 14 }: { size?: number }) => (
   </Icon>
 )
 
-export const CopyIcon = () => (
-  <Icon size={15}>
+export const CopyIcon = ({ size = 15 }: { size?: number }) => (
+  <Icon size={size}>
     <rect x="6" y="6" width="9" height="9" rx="2" />
     <path d="M12 3.5H5A1.5 1.5 0 0 0 3.5 5v7" />
   </Icon>
 )
 
-export const CheckIcon = () => (
-  <Icon size={15}>
+export const RewindIcon = () => (
+  <Icon size={18}>
+    <path d="M4.1 6.5a5.75 5.75 0 1 1-.85 3" />
+    <path d="M3.5 3v3.75h3.75" />
+  </Icon>
+)
+
+export const CheckIcon = ({ size = 15 }: { size?: number }) => (
+  <Icon size={size}>
     <path d="M3.5 9.5 7 13l7.5-8" />
   </Icon>
 )

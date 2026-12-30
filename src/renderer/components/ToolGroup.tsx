@@ -43,9 +43,10 @@ export function ToolGroup({ id, entries, tools, projectDir, waitingId }: Props) 
   const label = active.length > 0 ? runningLabel(active) : thinking ? 'Thinking…' : groupSummary(calls) || 'Thought'
 
   return (
-    <div className="mb-2">
+    // What pi did, not what it said: selecting and copying a reply passes over it.
+    <div className="mb-2 select-none">
       <button
-        className={`mx-1 my-0.5 flex items-center gap-2 py-0.5 ${live ? 'text-fg' : 'text-muted hover:text-fg'}`}
+        className={`my-0.5 flex w-full items-center gap-2 px-1 py-0.5 text-left ${live ? 'text-fg' : 'text-muted hover:text-fg'}`}
         aria-expanded={open}
         onClick={toggle}
       >

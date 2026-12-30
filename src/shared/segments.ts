@@ -13,6 +13,45 @@ export type Segment =
   | { type: 'notice'; key: string; level: NoticeLevel; text: string }
   | { type: 'error'; key: string; text: string }
 
+export type ReplySegment = Exclude<Segment, { type: 'user' }>
+
+export type Turn =
+  /** A message of the person's own. */
+  | { type: 'user'; key: string; text: string; images: ImageAttachment[]; at?: number }
+  /**
+   * Everything between two of those, which reads as one reply. `text` is what pi wrote in it, `at` when it
+   * last spoke; `answered` is false when there is only what extensions and the app put there.
+   */
+  | { type: 'reply'; key: string; segments: ReplySegment[]; text: string; at?: number; answered: boolean }
+
+export function buildTurns(items: Item[]): Turn[] {
+  const turns: Turn[] = []
+  let reply: Item[] = []
+  const close = () => {
+    if (reply.length === 0) return
+    const segments = buildSegments(reply).filter((segment): segment is ReplySegment => segment.type !== 'user')
+    const spoken = reply.filter((item) => item.kind === 'assistant')
+    turns.push({
+      type: 'reply',
+      key: `reply:${reply[0]!.id}`,
+      segments,
+      text: segments.flatMap((segment) => (segment.type === 'text' ? [segment.text.trim()] : [])).join('\n\n'),
+      at: spoken.at(-1)?.at,
+      answered: spoken.length > 0,
+    })
+    reply = []
+  }
+  for (const item of items) {
+    if (item.kind !== 'user') reply.push(item)
+    else {
+      close()
+      turns.push({ type: 'user', key: String(item.id), text: item.text, images: item.images, at: item.at })
+    }
+  }
+  close()
+  return turns
+}
+
 /**
  * Lays the conversation out for display. Tool calls and thinking that follow each other, even across
  * several assistant messages, fold into one group; anything the reader is meant to read ends the group.

@@ -37,6 +37,30 @@ export function formatAge(ms: number): string {
   return days < 365 ? `${Math.floor(days / 30)}mo` : `${Math.floor(days / 365)}y`
 }
 
+/** How long ago in words, for under a message: `just now`, `5 minutes ago`, `4 days ago`. */
+export function formatAgo(ms: number): string {
+  const minutes = Math.floor(ms / 60_000)
+  if (minutes < 1) return 'just now'
+  const days = Math.floor(minutes / 1440)
+  const [count, unit] =
+    minutes < 60
+      ? [minutes, 'minute']
+      : days < 1
+        ? [Math.floor(minutes / 60), 'hour']
+        : days < 7
+          ? [days, 'day']
+          : days < 30
+            ? [Math.floor(days / 7), 'week']
+            : days < 365
+              ? [Math.floor(days / 30), 'month']
+              : [Math.floor(days / 365), 'year']
+  return `${count} ${unit}${count === 1 ? '' : 's'} ago`
+}
+
+/** The full date and time, written the way the system's language writes them. */
+export const formatDateTime = (at: number): string =>
+  new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' }).format(at)
+
 /** Pincers shows no money: amounts such as `$0.0004` are taken out of the lines extensions put in the status row. */
 export function withoutAmounts(text: string): string {
   const stripped = text.replace(/\$\s?\d[\d,]*(\.\d+)?[kKmM]?(?![\w.])/g, '')
