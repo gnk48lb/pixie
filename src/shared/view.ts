@@ -45,6 +45,8 @@ export interface Toast {
   id: number
   level: NoticeLevel
   text: string
+  /** One the notice is about, which it offers to show in its folder. */
+  file?: string
 }
 
 export interface View {
@@ -227,7 +229,7 @@ export function reduce(view: View, event: ViewEvent, now: number = Date.now()): 
     case 'notice':
       return {
         ...view,
-        toasts: [...view.toasts.slice(-3), { id: view.nextId, level: event.level, text: event.text }],
+        toasts: [...view.toasts.slice(-3), { id: view.nextId, level: event.level, text: event.text, file: event.file }],
         nextId: view.nextId + 1,
       }
     case 'toast-gone':

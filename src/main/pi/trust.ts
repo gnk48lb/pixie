@@ -5,7 +5,7 @@
  */
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const PROJECT_RESOURCES = [
   'settings.json',
@@ -30,6 +30,12 @@ function canonical(path: string): string {
   } catch {
     return resolve(path)
   }
+}
+
+/** Whether `path` is `folder` or lies in it, links followed. */
+export function isWithin(folder: string, path: string): boolean {
+  const inside = relative(pathKey(canonical(folder)), pathKey(canonical(path)))
+  return inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside)
 }
 
 /** Windows paths are case-insensitive. */

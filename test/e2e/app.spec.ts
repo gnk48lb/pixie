@@ -461,6 +461,90 @@ test('folds folders away, and starts a session in one from its row', async () =>
   await expect(rows(money)).toHaveCount(1)
 })
 
+test('exports a session to the folder set in the settings', async () => {
+  // Downloads is where exports go by default; the test must not write into the machine's own.
+  const downloads = join(box.root, 'Downloads')
+  const chosen = join(box.root, '导出 exports')
+  mkdirSync(downloads)
+  mkdirSync(chosen)
+  const redirect = async () => {
+    await app.evaluate(({ app, shell }, dir) => {
+      app.setPath('downloads', dir)
+      const shown: string[] = []
+      Object.assign(globalThis, { shown })
+      shell.showItemInFolder = (path) => void shown.push(path)
+    }, downloads)
+  }
+  const pick = (dir: string) =>
+    app.evaluate(({ dialog }, dir) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
+    }, dir)
+  const exportRow = async () => {
+    await sessions().getByRole('button', { name: 'Session options' }).click()
+    await page.getByRole('menuitem', { name: 'Export' }).click()
+  }
+  const notice = () => page.getByRole('status').filter({ hasText: 'Exported to' }).last()
+  const settings = () => page.getByRole('region', { name: 'Settings' })
+
+  await redirect()
+  await openProject()
+  box.model.queue(
+    { thinking: '先看一眼。', tools: [{ name: 'bash', args: { command: 'echo hidden' } }] },
+    { text: '测试里只读了导出代码。' },
+  )
+  await say('只读测试B')
+  await expect(conversation().getByText('测试里只读了导出代码。')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
+
+  await sessions().getByRole('button', { name: 'Session options' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Export', 'Delete'])
+  await shot('15-row-menu')
+  await page.getByRole('menuitem', { name: 'Export' }).click()
+  const today = new Date()
+  const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
+  const exported = join(downloads, 'Pincers-exports', `${date}-只读测试B.md`)
+  await expect(notice()).toContainText(exported)
+  expect(readFileSync(exported, 'utf8')).toBe('# 只读测试B\n\n## User\n\n只读测试B\n\n## Assistant\n\n测试里只读了导出代码。\n')
+  await shot('16-exported')
+  await notice().getByRole('button', { name: 'Open folder' }).click()
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { shown: string[] }).shown)).toEqual([exported])
+  await notice().getByRole('button', { name: 'Dismiss notice' }).click()
+
+  await page.keyboard.press('Control+,')
+  await expect(settings().getByText(join(downloads, 'Pincers-exports'))).toBeVisible()
+  await expect(settings().getByRole('button', { name: 'Use default' })).toHaveCount(0)
+  await pick(chosen)
+  await settings().getByRole('button', { name: 'Change…' }).click()
+  await expect(settings().getByText(chosen)).toBeVisible()
+  await shot('17-settings')
+  // Nothing is written into pi's own folder, so it cannot be chosen.
+  await pick(join(box.agent, 'prompts'))
+  await settings().getByRole('button', { name: 'Change…' }).click()
+  await expect(page.getByRole('alert')).toContainText('Pincers does not write into pi’s own folder.')
+  await expect(settings().getByText(chosen)).toBeVisible()
+  await page.getByRole('button', { name: 'Dismiss notice' }).click()
+
+  await page.keyboard.press('Escape')
+  await expect(settings()).toHaveCount(0)
+  await expect(message()).toBeFocused()
+  await exportRow()
+  await expect(notice()).toContainText(join(chosen, `${date}-只读测试B.md`))
+  expect(readdirSync(chosen)).toEqual([`${date}-只读测试B.md`])
+
+  // The choice stays, and the gear opens the same page.
+  await app.close()
+  await launch()
+  await redirect()
+  await sessions().getByRole('button', { name: 'Settings' }).click()
+  await expect(settings().getByText(chosen)).toBeVisible()
+  await settings().getByRole('button', { name: 'Use default' }).click()
+  await expect(settings().getByText(join(downloads, 'Pincers-exports'))).toBeVisible()
+  // Going to a session leaves the page.
+  await sessions().getByRole('button', { name: /只读测试B/ }).first().click()
+  await expect(settings()).toHaveCount(0)
+  await expect(conversation().getByText('测试里只读了导出代码。')).toBeVisible({ timeout: 40_000 })
+})
+
 test('asks before trusting a folder that brings its own pi files', async () => {
   mkdirSync(join(box.project, '.pi'))
   writeFileSync(join(box.project, '.pi', 'settings.json'), '{}')

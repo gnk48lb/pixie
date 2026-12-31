@@ -16,6 +16,8 @@ interface Data {
   /** Answers to Pincers' own trust question, by folder. */
   trust: Record<string, boolean>
   bounds?: Bounds
+  /** Where Export writes, when the person chose a folder. */
+  exportDir?: string
 }
 
 const MAX_RECENTS = 8
@@ -30,6 +32,7 @@ export class Store {
       if (Array.isArray(saved.recents)) this.data.recents = saved.recents.filter((dir) => typeof dir === 'string')
       if (saved.trust && typeof saved.trust === 'object') this.data.trust = saved.trust
       if (saved.bounds) this.data.bounds = saved.bounds
+      if (typeof saved.exportDir === 'string' && saved.exportDir) this.data.exportDir = saved.exportDir
     } catch {
       // First start, or an unreadable file: begin empty.
     }
@@ -51,6 +54,16 @@ export class Store {
 
   setTrust(dir: string, trusted: boolean): void {
     this.data.trust[pathKey(dir)] = trusted
+    this.save()
+  }
+
+  get exportDir(): string | undefined {
+    return this.data.exportDir
+  }
+
+  /** Undefined goes back to the default. */
+  set exportDir(dir: string | undefined) {
+    this.data.exportDir = dir
     this.save()
   }
 

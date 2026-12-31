@@ -79,6 +79,19 @@ export const ArrowDownIcon = () => (
   </Icon>
 )
 
+export const ExportIcon = () => (
+  <Icon>
+    <path d="M9 2.8v8.4M5.7 8 9 11.3 12.3 8M3.5 12v1.5A1.5 1.5 0 0 0 5 15h8a1.5 1.5 0 0 0 1.5-1.5V12" />
+  </Icon>
+)
+
+export const GearIcon = () => (
+  <Icon width={1.3}>
+    <path d="M7.6 3.6 7.9 1.9h2.2l.3 1.7 1.4.6 1.4-1 1.6 1.6-1 1.4.6 1.4 1.7.3v2.2l-1.7.3-.6 1.4 1 1.4-1.6 1.6-1.4-1-1.4.6-.3 1.7H7.9l-.3-1.7-1.4-.6-1.4 1-1.6-1.6 1-1.4-.6-1.4-1.7-.3V7.9l1.7-.3.6-1.4-1-1.4 1.6-1.6 1.4 1z" />
+    <circle cx="9" cy="9" r="2.3" />
+  </Icon>
+)
+
 export const TrashIcon = () => (
   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.6 9.5h6.8L12 4M6.5 6.5v4.5M9.5 6.5v4.5" />

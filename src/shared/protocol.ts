@@ -43,6 +43,16 @@ export interface SavedSession {
   modified: number
 }
 
+/** Pincers' own settings, as far as the window shows them. */
+export interface Settings {
+  /** Where Export writes sessions. */
+  exportDir: string
+  /** Whether that is the default, Pincers-exports in Downloads. */
+  exportDirIsDefault: boolean
+}
+
+export type ExportResult = { ok: true; path: string } | { ok: false; error: string }
+
 /** A file that differs from the last commit. */
 export interface ChangedFile {
   /** Relative to the project folder, with forward slashes. */
@@ -137,7 +147,8 @@ export type SessionEvent =
   | { type: 'queue'; steering: string[]; followUp: string[] }
   | { type: 'status'; key: string; text: string | null }
   | { type: 'widget'; key: string; lines: string[] | null; placement: 'above' | 'below' }
-  | { type: 'notice'; level: NoticeLevel; text: string }
+  /** `file`: one the notice is about, which it offers to show in its folder. */
+  | { type: 'notice'; level: NoticeLevel; text: string; file?: string }
   | { type: 'dialog'; dialog: Dialog }
   | { type: 'dialog-gone'; id: string }
   | { type: 'draft'; text: string }
@@ -214,5 +225,13 @@ export interface PincersApi {
   /** What changed in the session's folder since the last commit, read with git. */
   changes(session: string): Promise<Changes>
   openExternal(url: string): Promise<void>
+  settings(): Promise<Settings>
+  /** Has the person pick the export folder in the system's dialog. Returns the settings as they then are. */
+  chooseExportDir(): Promise<Settings>
+  resetExportDir(): Promise<Settings>
+  /** Writes what was said in a session from the last list into the export folder, as Markdown. */
+  exportSession(file: string): Promise<ExportResult>
+  /** Shows a file exported since Pincers started, in its folder. */
+  showExport(path: string): Promise<void>
   onEvents(listener: (batches: SessionBatch[]) => void): () => void
 }

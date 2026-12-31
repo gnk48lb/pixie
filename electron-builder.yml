@@ -19,9 +19,11 @@ extraResources:
     to: node
   - from: LICENSE
     to: LICENSE.pincers.txt
-  # Run by the bundled Node, like pi, so it lies outside app.asar.
+  # Run by the bundled Node, like pi, so they lie outside app.asar.
   - from: src/helpers/list-sessions.mjs
     to: list-sessions.mjs
+  - from: src/helpers/read-session.mjs
+    to: read-session.mjs
   # The `pi` command of the built-in terminal.
   - from: src/shim
     to: bin

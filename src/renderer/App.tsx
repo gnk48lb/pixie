@@ -4,13 +4,25 @@ import { fileOf } from '../shared/sidebar.ts'
 import type { View } from '../shared/view.ts'
 import { Conversation } from './components/Conversation.tsx'
 import { Footer } from './components/Footer.tsx'
+import { SettingsPage } from './components/SettingsPage.tsx'
 import { Sidebar } from './components/Sidebar.tsx'
 import { SidePanels } from './components/SidePanels.tsx'
 import { StartScreen } from './components/StartScreen.tsx'
 import { TitleBar } from './components/TitleBar.tsx'
 import { Toasts } from './components/Toasts.tsx'
 import { useFileDrop, useImages } from './images.ts'
-import { activeView, focusComposer, openFolder, refreshSaved, reportError, SessionContext, showCached, useWorkspace } from './store.ts'
+import {
+  activeView,
+  closeSettings,
+  focusComposer,
+  openFolder,
+  openSettings,
+  refreshSaved,
+  reportError,
+  SessionContext,
+  showCached,
+  useWorkspace,
+} from './store.ts'
 
 function Session({ id, view }: { id: string; view: View }) {
   const images = useImages(id)
@@ -55,19 +67,29 @@ function useSidebar(): [boolean, () => void] {
   return [open, toggle]
 }
 
-/** Ctrl+` for the terminal, Ctrl+Shift+D for the changes. Captured first, so they work while typing. */
-function useShortcuts(toggleTerminal: () => void, toggleChanges: () => void) {
+/**
+ * Ctrl+` for the terminal, Ctrl+Shift+D for the changes, Ctrl+, for the settings. Captured first, so
+ * they work while typing.
+ */
+function useShortcuts(toggleTerminal: () => void, toggleChanges: () => void, settings: boolean) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!event.ctrlKey || event.altKey || event.metaKey) return
-      if (event.code === 'Backquote') toggleTerminal()
+      if (!event.shiftKey && (event.key === ',' || event.code === 'Comma')) {
+        openSettings()
+        // The built-in terminal must not get the comma too.
+        event.stopPropagation()
+      }
+      // The panels are out of sight behind the settings page.
+      else if (settings) return
+      else if (event.code === 'Backquote') toggleTerminal()
       else if (event.shiftKey && event.code === 'KeyD') toggleChanges()
       else return
       event.preventDefault()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [toggleTerminal, toggleChanges])
+  }, [toggleTerminal, toggleChanges, settings])
 }
 
 /** Changes when a tool call settles or a run ends: the moments files are likely to have changed. */
@@ -98,7 +120,11 @@ export function App() {
     setChanges((open) => !open)
     keepFocus()
   }, [])
-  useShortcuts(toggleTerminal, toggleChanges)
+  useShortcuts(toggleTerminal, toggleChanges, workspace.settings)
+  const leaveSettings = useCallback(() => {
+    closeSettings()
+    keepFocus()
+  }, [])
   const waiting = !sidebar && [...workspace.views].some(([id, each]) => id !== workspace.active && each.dialogs.length > 0)
 
   useEffect(() => {
@@ -121,28 +147,33 @@ export function App() {
         onToggleTerminal={toggleTerminal}
         changes={changes}
         onToggleChanges={toggleChanges}
+        settings={workspace.settings}
       />
       <div className="flex min-h-0 flex-1">
         {sidebar && <Sidebar workspace={workspace} piVersion={startup?.piVersion} />}
-        <div className="flex min-w-0 flex-1">
-          <div className="flex min-w-[300px] flex-1 flex-col">
-            {workspace.active && view.projectDir ? (
-              <Session key={workspace.active} id={workspace.active} view={view} />
-            ) : (
-              <StartScreen startup={startup} opening={workspace.opening} onOpen={(dir) => void openFolder(dir)} />
+        <div className="relative flex min-w-0 flex-1">
+          {/* Stays as it is under the settings page, the terminal included, but out of reach. */}
+          <div className="flex min-w-0 flex-1" inert={workspace.settings}>
+            <div className="flex min-w-[300px] flex-1 flex-col">
+              {workspace.active && view.projectDir ? (
+                <Session key={workspace.active} id={workspace.active} view={view} />
+              ) : (
+                <StartScreen startup={startup} opening={workspace.opening} onOpen={(dir) => void openFolder(dir)} />
+              )}
+            </div>
+            {(terminal || changes) && workspace.active && view.projectDir && (
+              <SidePanels
+                session={workspace.active}
+                dir={view.projectDir}
+                revision={revisionOf(view)}
+                terminal={terminal}
+                onCloseTerminal={toggleTerminal}
+                changes={changes}
+                onCloseChanges={toggleChanges}
+              />
             )}
           </div>
-          {(terminal || changes) && workspace.active && view.projectDir && (
-            <SidePanels
-              session={workspace.active}
-              dir={view.projectDir}
-              revision={revisionOf(view)}
-              terminal={terminal}
-              onCloseTerminal={toggleTerminal}
-              changes={changes}
-              onCloseChanges={toggleChanges}
-            />
-          )}
+          {workspace.settings && <SettingsPage onClose={leaveSettings} />}
         </div>
       </div>
       <Toasts session={workspace.active} toasts={view.toasts} shell={workspace.shell.toasts} />

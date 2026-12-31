@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { readSaid } from '../../src/main/export.ts'
 import { listSavedSessions } from '../../src/main/sessions.ts'
 import { changes, createSandbox, repo, type Sandbox, snapshot } from './sandbox.ts'
 
@@ -59,6 +60,16 @@ async function useEverything(): Promise<void> {
     env: box.env,
   })
   expect(listed.length).toBeGreaterThan(0)
+
+  // What exporting a session reads.
+  const said = await readSaid({
+    node: process.execPath,
+    helper: join(repo, 'src', 'helpers', 'read-session.mjs'),
+    pi: join(repo, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist'),
+    env: box.env,
+    file: listed[0]!.file,
+  })
+  expect(said.length).toBeGreaterThan(0)
 }
 
 const outsideSessions = (paths: string[]) => paths.filter((path) => !path.startsWith('sessions/'))
