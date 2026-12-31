@@ -184,6 +184,10 @@ test('checklist, confirmation, steering and stop', async () => {
   await group.click()
   const call = page.getByRole('button', { name: '跑全部测试' })
   await expect(call).toBeVisible()
+  // The run's one timer is on the group that is running, and not at the end of the conversation too.
+  await expect(group).toContainText(/\d+s/)
+  await expect(group.getByTestId('roses')).toBeVisible()
+  await expect(page.getByRole('status')).not.toContainText(/\d+s/)
   await say('表头也改成中文')
   await expect(page.getByText('Queued · steer')).toBeVisible()
   await shot('5-running')
@@ -715,7 +719,7 @@ test('shows under a message when it was said, and copies it or what is selected'
   await reply.getByRole('button', { name: /export\.py/ }).click()
   await expect(reply.getByText('def export_notes')).toBeVisible()
 
-  // Neither a group nor what is in it can be selected.
+  // The lines that open and shut cannot be selected; what they open can be.
   const selected = await page.evaluate(() => {
     const range = document.createRange()
     range.selectNodeContents(document.querySelector('main')!)
@@ -724,7 +728,29 @@ test('shows under a message when it was said, and copies it or what is selected'
     return getSelection()!.toString()
   })
   expect(selected).toContain('就好')
-  expect(selected).not.toContain('export_notes')
+  expect(selected).toContain('def export_notes')
+  expect(selected).not.toContain('Read a file')
+  await page.evaluate(() => getSelection()!.removeAllRanges())
+
+  // Dragging over what is open selects it, even when the pointer strays onto a title line, and opens or
+  // shuts nothing. Ctrl+C copies it.
+  const title = reply.getByRole('button', { name: /export\.py/ })
+  const content = (await reply.locator('pre', { hasText: 'def export_notes' }).boundingBox())!
+  const above = (await title.boundingBox())!
+  await page.mouse.move(content.x + 2, content.y + 6)
+  await page.mouse.down()
+  await page.mouse.move(above.x + 60, above.y + above.height / 2, { steps: 4 })
+  await page.mouse.move(content.x + content.width - 4, content.y + content.height - 6, { steps: 8 })
+  await page.mouse.up()
+  await page.keyboard.press('Control+c')
+  await expect.poll(clipboard).toContain('def export_notes')
+  await page.mouse.move(content.x + 120, content.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(above.x + 60, above.y + above.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await expect(title).toHaveAttribute('aria-expanded', 'true')
+  await expect(group).toHaveAttribute('aria-expanded', 'true')
+  await shot('18-selected')
 
   // A right click: the system's menu, stubbed here because nothing can reach it once it is open.
   await app.evaluate(({ Menu }) => {
@@ -745,4 +771,98 @@ test('shows under a message when it was said, and copies it or what is selected'
   await expect.poll(shown).toEqual([['copy']])
   await message().click({ button: 'right' })
   await expect.poll(shown).toEqual([['copy'], ['cut', 'copy', 'paste', 'separator', 'selectAll']])
+})
+
+test('reminds the person when a session they are not looking at wants them, and goes there on a click', async () => {
+  await openProject()
+  // The window says whether it is in front, the system's notifications are kept instead of shown, and the
+  // clock can be moved on in place of waiting out the minute.
+  await app.evaluate(({ BrowserWindow, Notification }) => {
+    const seen = { toasts: [] as Electron.Notification[], flashes: [] as boolean[], focused: true, skew: 0 }
+    Object.assign(globalThis, { seen })
+    const window = BrowserWindow.getAllWindows()[0]!
+    window.isFocused = () => seen.focused
+    window.flashFrame = (on) => void seen.flashes.push(on)
+    Notification.isSupported = () => true
+    Notification.prototype.show = function (this: Electron.Notification) {
+      seen.toasts.push(this)
+    }
+    const now = Date.now
+    Date.now = () => now() + seen.skew
+  })
+  type Seen = { toasts: Electron.Notification[]; flashes: boolean[]; focused: boolean; skew: number }
+  const change = (values: Partial<Seen>) =>
+    app.evaluate((_electron, to) => void Object.assign((globalThis as unknown as { seen: Seen }).seen, to), values)
+  const toasts = () =>
+    app.evaluate(() => (globalThis as unknown as { seen: Seen }).seen.toasts.map(({ title, body }) => `${title}: ${body}`))
+  const flashes = () => app.evaluate(() => (globalThis as unknown as { seen: Seen }).seen.flashes)
+  const running = page.getByRole('button', { name: 'Stop', exact: true })
+  /** A run that is still going when this returns, and counts as long when it ends. */
+  const longRun = async (text: string, chunks: number) => {
+    await change({ skew: 0 })
+    box.model.queue({ text: `${text} ${'word '.repeat(chunks * 2)}`, delayMs: 300 })
+    await say(text)
+    await expect(running).toBeVisible()
+    await change({ skew: 65_000 })
+  }
+
+  // Watched to its end: nothing to say.
+  await longRun('看着它跑完', 3)
+  await expect(running).toHaveCount(0)
+  expect(await toasts()).toEqual([])
+
+  // Another session on screen when it ends.
+  await longRun('换去别的会话', 25)
+  await newSessionButton().click()
+  await expect(page.getByText('What should pi do in 笔记工具 notes?')).toBeVisible({ timeout: 40_000 })
+  await expect.poll(toasts, { timeout: 30_000 }).toEqual([expect.stringMatching(/^笔记工具 notes: Done after 1m \d+s$/)])
+  expect(await flashes()).toEqual([])
+  await app.evaluate(() => void (globalThis as unknown as { seen: Seen }).seen.toasts[0]!.emit('click'))
+  await expect(conversation().getByText('换去别的会话', { exact: true })).toBeVisible()
+
+  // Behind another program's window: the taskbar button flashes until the window is back.
+  await change({ focused: false })
+  await longRun('窗口不在前面', 3)
+  await expect.poll(toasts).toHaveLength(2)
+  expect(await flashes()).toEqual([true])
+  await app.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows()[0]!.emit('focus'))
+  expect(await flashes()).toEqual([true, false])
+
+  // A reminder clicked after Pincers was closed and opened again finds the session by its file.
+  const sessionFiles = readdirSync(join(box.agent, 'sessions'), { recursive: true, encoding: 'utf8' })
+  const [file] = sessionFiles.filter((name) => name.endsWith('.jsonl')).map((name) => join(box.agent, 'sessions', name))
+  await app.close()
+  await launch()
+  await expect(page.getByRole('button', { name: 'Open a project folder' })).toBeVisible()
+  await app.evaluate(({ BrowserWindow }, path) => {
+    BrowserWindow.getAllWindows()[0]!.webContents.send('pincers:show', { session: null, file: path })
+  }, file!)
+  await expect(conversation().getByText('看着它跑完', { exact: true })).toBeVisible({ timeout: 40_000 })
+})
+
+test('has Windows take the toast as it is written', async () => {
+  test.skip(process.platform !== 'win32', 'Toasts are Windows’')
+  await openProject()
+  await app.evaluate(({ BrowserWindow, Notification }) => {
+    const outcomes: string[] = []
+    Object.assign(globalThis, { outcomes })
+    BrowserWindow.getAllWindows()[0]!.isFocused = () => false
+    const show = Notification.prototype.show
+    Notification.prototype.show = function (this: Electron.Notification) {
+      this.on('show', () => outcomes.push('show'))
+      this.on('failed', (_event, error) => outcomes.push(`failed: ${error}`))
+      show.call(this)
+    }
+    const now = Date.now
+    let skew = 0
+    Date.now = () => now() + skew
+    Object.assign(globalThis, { later: () => (skew = 65_000) })
+  })
+  box.model.queue({ text: 'word '.repeat(20), delayMs: 300 })
+  await say('a <title> & "quotes"')
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await app.evaluate(() => void (globalThis as unknown as { later(): void }).later())
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as unknown as { outcomes: string[] }).outcomes), { timeout: 30_000 })
+    .toEqual(['show'])
 })
