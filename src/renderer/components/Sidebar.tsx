@@ -2,10 +2,10 @@
 import { memo, type MouseEvent, useCallback, useMemo, useState } from 'react'
 import { formatAge } from '../../shared/format.ts'
 import { foldedRows, type Group, openSummary, type Row, sidebarGroups } from '../../shared/sidebar.ts'
-import { activate, deleteSession, newSession, openSaved, type Workspace } from '../store.ts'
+import { activate, deleteSession, exportSession, newSession, openSaved, openSettings, type Workspace } from '../store.ts'
 import { useHalfMinute } from '../useNow.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
-import { ChevronDown, ChevronRight, MoreIcon, PlusIcon, SearchIcon } from './icons.tsx'
+import { ChevronDown, ChevronRight, GearIcon, MoreIcon, PlusIcon, SearchIcon } from './icons.tsx'
 import { RowMenu } from './RowMenu.tsx'
 import { SIDEBAR_WIDTH } from './TitleBar.tsx'
 
@@ -173,7 +173,7 @@ export function Sidebar({ workspace, piVersion }: { workspace: Workspace; piVers
   const [query, setQuery] = useState('')
   const [menu, setMenu] = useState<{ row: Row; x: number; y: number } | null>(null)
   const [doomed, setDoomed] = useState<Row | null>(null)
-  const { saved, views, active } = workspace
+  const { saved, views, active, settings } = workspace
   const summary = openSummary(views)
   // `views` changes with every word of a reply; what the list shows of it is in `summary`.
   const groups = useMemo(() => sidebarGroups(saved, views, active, query), [saved, summary, active, query])
@@ -202,13 +202,28 @@ export function Sidebar({ workspace, piVersion }: { workspace: Workspace; piVers
       <div className="min-h-0 flex-1 overflow-y-auto">
         <SessionList groups={groups} searching={query.trim() !== ''} active={active} now={now} onMenu={onMenu} />
       </div>
-      {piVersion && <p className="shrink-0 border-t border-[#262625] px-2.5 pt-2 text-[13px] text-faint">pi {piVersion} · bundled</p>}
+      <div className="flex shrink-0 items-center border-t border-[#262625] pt-1.5 pl-2.5">
+        <span className="min-w-0 flex-1 truncate text-[13px] text-faint">{piVersion && `pi ${piVersion} · bundled`}</span>
+        <button
+          aria-label="Settings"
+          title="Settings (Ctrl+,)"
+          aria-pressed={settings}
+          onClick={openSettings}
+          className={`mr-1.5 flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-hover hover:text-fg ${settings ? 'bg-hover text-fg' : 'text-faint'}`}
+        >
+          <GearIcon />
+        </button>
+      </div>
       {menu && (
         <RowMenu
           x={menu.x}
           y={menu.y}
           busy={busy(menu.row)}
           onClose={closeMenu}
+          onExport={() => {
+            setMenu(null)
+            void exportSession(menu.row.file!)
+          }}
           onDelete={() => {
             setDoomed(menu.row)
             setMenu(null)

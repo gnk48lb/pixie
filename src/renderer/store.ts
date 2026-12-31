@@ -13,9 +13,11 @@ export interface Workspace {
   shell: View
   /** A folder is being opened. */
   opening: boolean
+  /** The settings page is over the conversation. */
+  settings: boolean
 }
 
-let state: Workspace = { views: new Map(), active: null, saved: [], shell: initialView, opening: false }
+let state: Workspace = { views: new Map(), active: null, saved: [], shell: initialView, opening: false, settings: false }
 const listeners = new Set<() => void>()
 
 function update(change: Partial<Workspace>): void {
@@ -70,8 +72,26 @@ export function reportError(error: unknown): void {
 }
 
 export function activate(session: string | null): void {
-  update({ active: session })
+  update({ active: session, settings: false })
   void window.pincers.activate(session).catch(reportError)
+}
+
+export function openSettings(): void {
+  update({ settings: true })
+}
+
+export function closeSettings(): void {
+  if (state.settings) update({ settings: false })
+}
+
+export async function exportSession(file: string): Promise<void> {
+  try {
+    const result = await window.pincers.exportSession(file)
+    if (!result.ok) reportError(result.error)
+    else dispatch(null, [{ type: 'notice', level: 'info', text: `Exported to\n${result.path}`, file: result.path }])
+  } catch (error) {
+    reportError(error)
+  }
 }
 
 let listing = false
@@ -183,8 +203,11 @@ export function newSession(dir?: string): void {
   const target = dir ?? here
   if (!target) void openFolder()
   // One that nothing was said in is already new.
-  else if (here && dirKey(here) === dirKey(target) && view.items.length === 0 && !view.loading && !view.exit) focusComposer()
-  else void openFolder(target)
+  else if (here && dirKey(here) === dirKey(target) && view.items.length === 0 && !view.loading && !view.exit) {
+    closeSettings()
+    // Behind the settings page nothing can take the focus until the page is gone.
+    requestAnimationFrame(focusComposer)
+  } else void openFolder(target)
 }
 
 const kept = new Map<string, unknown>()

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent, shell } from 'electron'
 import type {
   DialogAnswer,
+  ExportResult,
   ImageAttachment,
   OpenResult,
   PincersApi,
@@ -12,14 +13,16 @@ import type {
   SendMode,
   SessionBatch,
   SessionEvent,
+  Settings,
   StartupInfo,
   TerminalEvent,
 } from '../shared/protocol.ts'
+import { exportName, markdownOf, readSaid, writeNew } from './export.ts'
 import { readChanges } from './git.ts'
 import { SessionHub } from './hub.ts'
-import { checkNode, launch, piVersion, sessionLister, shimDir } from './launch.ts'
+import { checkNode, launch, piVersion, sessionHelper, shimDir } from './launch.ts'
 import { piEnv } from './pi/env.ts'
-import { needsTrustQuestion, pathKey } from './pi/trust.ts'
+import { agentDir, isWithin, needsTrustQuestion, pathKey } from './pi/trust.ts'
 import { cachedSessions, isSessionFile, listSavedSessions, logListing } from './sessions.ts'
 import type { Store } from './store.ts'
 import { Terminals } from './terminals.ts'
@@ -59,6 +62,8 @@ export class Controller {
   private sessionRoot = ''
   /** Files deleted here, which a listing that was already running might still report. */
   private deleted = new Set<string>()
+  /** Files exported since the start: the ones the window may have shown in their folder. */
+  private exported = new Set<string>()
   /** Saved sessions on their way to being opened, by file. */
   private opening = new Map<string, Promise<OpenResult>>()
   /** Answers to the trust question given while Pincers is running, by folder. */
@@ -103,6 +108,16 @@ export class Controller {
       resizeTerminal: async (id, cols, rows) => this.terminals.resize(id, size(cols), size(rows)),
       changes: async (session) => readChanges(this.hub.dirOf(session), piEnv()),
       openExternal: (url) => this.openExternal(url),
+      settings: async () => this.settings(),
+      chooseExportDir: () => this.chooseExportDir(),
+      resetExportDir: async () => {
+        this.store.exportDir = undefined
+        return this.settings()
+      },
+      exportSession: (file) => this.exportSession(file),
+      showExport: async (path) => {
+        if (this.exported.has(path)) shell.showItemInFolder(path)
+      },
     }
     for (const [name, handler] of Object.entries(handlers)) {
       ipcMain.handle(`pincers:${name}`, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
@@ -187,7 +202,7 @@ export class Controller {
   private async listSessions(): Promise<SavedSession[]> {
     const { sessions, root, stats } = await listSavedSessions({
       node: launch().node,
-      ...sessionLister(),
+      ...sessionHelper('list-sessions'),
       env: piEnv(),
       cache: this.sessionCache(),
     })
@@ -207,6 +222,40 @@ export class Controller {
     this.deleted.add(session.file)
     this.listed.delete(session.file)
     return closed
+  }
+
+  private settings(): Settings {
+    const chosen = this.store.exportDir
+    return { exportDir: chosen ?? join(app.getPath('downloads'), 'Pincers-exports'), exportDirIsDefault: !chosen }
+  }
+
+  private async chooseExportDir(): Promise<Settings> {
+    const result = await dialog.showOpenDialog(this.window, {
+      title: 'Choose the export folder',
+      defaultPath: this.settings().exportDir,
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    const dir = result.filePaths[0]
+    if (!result.canceled && dir) {
+      // Markdown files in pi's prompt or skill folders would change what pi does.
+      if (isWithin(agentDir(piEnv()), dir)) throw new Error('Pincers does not write into pi’s own folder. Choose another one.')
+      this.store.exportDir = dir
+    }
+    return this.settings()
+  }
+
+  private async exportSession(file: string): Promise<ExportResult> {
+    const session = typeof file === 'string' ? this.listed.get(file) : undefined
+    if (!session) throw new Error('Unknown session')
+    try {
+      const said = await readSaid({ node: launch().node, ...sessionHelper('read-session'), env: piEnv(), file: session.file })
+      const name = exportName(session.title, session.modified)
+      const path = await writeNew(this.settings().exportDir, name, markdownOf(session.title, said))
+      this.exported.add(path)
+      return { ok: true, path }
+    } catch (error) {
+      return { ok: false, error: `Could not export: ${(error as Error).message}` }
+    }
   }
 
   private async openSaved(file: string): Promise<OpenResult> {

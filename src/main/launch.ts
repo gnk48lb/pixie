@@ -23,11 +23,11 @@ export function shimDir(): string {
   return app.isPackaged ? join(process.resourcesPath, 'bin') : join(app.getAppPath(), 'src', 'shim')
 }
 
-/** The script that lists saved sessions, and the pi library it reads them with. */
-export function sessionLister(): { helper: string; pi: string } {
+/** One of the scripts that read sessions, from src/helpers, and the pi library it reads them with. */
+export function sessionHelper(name: 'list-sessions' | 'read-session'): { helper: string; pi: string } {
   const helper = app.isPackaged
-    ? join(process.resourcesPath, 'list-sessions.mjs')
-    : join(app.getAppPath(), 'src', 'helpers', 'list-sessions.mjs')
+    ? join(process.resourcesPath, `${name}.mjs`)
+    : join(app.getAppPath(), 'src', 'helpers', `${name}.mjs`)
   return { helper, pi: join(piRoot(), 'dist') }
 }
 

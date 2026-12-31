@@ -45,9 +45,12 @@ interface Props {
   onToggleTerminal: () => void
   changes: boolean
   onToggleChanges: () => void
+  /** The settings page is up, which the buttons for the session do not apply to. */
+  settings: boolean
 }
 
-export function TitleBar({ view, savedTitle, sidebar, onToggleSidebar, waiting, terminal, onToggleTerminal, changes, onToggleChanges }: Props) {
+export function TitleBar(props: Props) {
+  const { view, savedTitle, sidebar, onToggleSidebar, waiting, terminal, onToggleTerminal, changes, onToggleChanges, settings } = props
   return (
     <header
       className="titlebar flex h-[36px] shrink-0 items-center pl-[15px] text-[#b4b2ad]"
@@ -70,7 +73,7 @@ export function TitleBar({ view, savedTitle, sidebar, onToggleSidebar, waiting, 
           <Mark />
         </span>
       </div>
-      {view.projectDir && (
+      {!settings && view.projectDir && (
         <span className="min-w-0 truncate pl-[18px] text-fg" title={view.projectDir}>
           {view.info?.sessionName ?? firstMessage(view) ?? savedTitle ?? folderName(view.projectDir)}
         </span>
@@ -84,7 +87,7 @@ export function TitleBar({ view, savedTitle, sidebar, onToggleSidebar, waiting, 
         <IconButton label="Open folder" onClick={() => void openFolder()}>
           <FolderIcon />
         </IconButton>
-        {view.projectDir && (
+        {!settings && view.projectDir && (
           <>
             <IconButton label="Terminal" title="Terminal (Ctrl+`)" pressed={terminal} panel onClick={onToggleTerminal}>
               <TerminalIcon />

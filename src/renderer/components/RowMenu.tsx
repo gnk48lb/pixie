@@ -1,17 +1,20 @@
 /** What can be done with a session in the list: a small menu at the pointer or under its button. */
 import { useEffect, useRef } from 'react'
-import { TrashIcon } from './icons.tsx'
+import { ExportIcon, TrashIcon } from './icons.tsx'
 
 interface Props {
   x: number
   y: number
   /** Why deleting is not possible now. */
   busy: boolean
+  onExport: () => void
   onDelete: () => void
   onClose: () => void
 }
 
-export function RowMenu({ x, y, busy, onDelete, onClose }: Props) {
+const item = 'flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left'
+
+export function RowMenu({ x, y, busy, onExport, onDelete, onClose }: Props) {
   const menu = useRef<HTMLDivElement>(null)
   useEffect(() => {
     menu.current!.focus()
@@ -35,14 +38,18 @@ export function RowMenu({ x, y, busy, onDelete, onClose }: Props) {
       onKeyDown={(event) => event.key === 'Escape' && onClose()}
       className="fixed z-40 w-44 rounded-[10px] border border-line-strong bg-menu p-1 text-[14px] shadow-lg shadow-black/40 outline-none"
       // Kept inside the window.
-      style={{ left: Math.min(x, innerWidth - 184), top: Math.min(y, innerHeight - 52) }}
+      style={{ left: Math.min(x, innerWidth - 184), top: Math.min(y, innerHeight - 84) }}
     >
+      <button role="menuitem" onClick={onExport} className={`${item} hover:bg-hover`}>
+        <ExportIcon />
+        Export
+      </button>
       <button
         role="menuitem"
         disabled={busy}
         title={busy ? 'Stop the session first' : undefined}
         onClick={onDelete}
-        className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-remove enabled:hover:bg-hover disabled:opacity-45"
+        className={`${item} text-remove enabled:hover:bg-hover disabled:opacity-45`}
       >
         <TrashIcon />
         Delete

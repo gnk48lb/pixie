@@ -36,6 +36,11 @@ const api: PincersApi = {
   resizeTerminal: call('resizeTerminal'),
   changes: call('changes'),
   openExternal: call('openExternal'),
+  settings: call('settings'),
+  chooseExportDir: call('chooseExportDir'),
+  resetExportDir: call('resetExportDir'),
+  exportSession: call('exportSession'),
+  showExport: call('showExport'),
   onEvents: listen<SessionBatch[]>('pincers:events'),
   onTerminal: listen<TerminalEvent>('pincers:terminal'),
 }
