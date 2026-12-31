@@ -59,6 +59,13 @@ export default function (pi: ExtensionAPI) {
     },
   })
 
+  pi.registerCommand('rename', {
+    description: 'Name the session',
+    handler: async (args) => {
+      pi.setSessionName(args)
+    },
+  })
+
   pi.registerCommand('plan-demo', {
     description: 'Show a checklist and a status line',
     handler: async (_args, ctx) => {

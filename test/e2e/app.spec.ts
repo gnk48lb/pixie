@@ -858,8 +858,11 @@ test('has Windows take the toast as it is written', async () => {
     Date.now = () => now() + skew
     Object.assign(globalThis, { later: () => (skew = 65_000) })
   })
+  // A name that would break the XML if it were not escaped.
+  await say('/rename 读 <a> & "b"')
+  await expect(page.getByRole('banner')).toContainText('读 <a> & "b"')
   box.model.queue({ text: 'word '.repeat(20), delayMs: 300 })
-  await say('a <title> & "quotes"')
+  await say('跑久一点')
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
   await app.evaluate(() => void (globalThis as unknown as { later(): void }).later())
   await expect
