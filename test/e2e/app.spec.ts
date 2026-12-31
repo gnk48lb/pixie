@@ -869,3 +869,17 @@ test('has Windows take the toast as it is written', async () => {
     .poll(() => app.evaluate(() => (globalThis as unknown as { outcomes: string[] }).outcomes), { timeout: 30_000 })
     .toEqual(['show'])
 })
+
+test('names a new session after its first message', async () => {
+  await openProject()
+  box.model.titles.push({ text: '《导出乱码排查》' })
+  await say('导出的 CSV 用 Excel 打开全是乱码，帮我看看是哪里的问题。')
+  await expect(page.getByText('Done.')).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText('导出乱码排查')
+  await expect(sessions().getByRole('listitem').filter({ hasText: '导出乱码排查' })).toHaveCount(1)
+  await shot('19-titled')
+  // Still known by it after a restart, when the list is read from the files.
+  await app.close()
+  await launch()
+  await expect(sessions().getByRole('listitem').filter({ hasText: '导出乱码排查' })).toHaveCount(1, { timeout: 40_000 })
+})

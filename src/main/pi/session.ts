@@ -23,6 +23,9 @@ export interface PiSessionOptions {
   args: string[]
   env: NodeJS.ProcessEnv
   emit: (events: SessionEvent[]) => void
+  /** The session is a new one, so that the first message given to the model in it is reported. */
+  fresh?: boolean
+  firstMessage?: (text: string) => void
 }
 
 type Level = Extract<RpcCommand, { type: 'set_thinking_level' }>['level']
@@ -42,8 +45,11 @@ export class PiSession {
   private closed = false
   private running = false
   private compacting = false
+  /** Nothing has been said to the model in the conversation pi is on. */
+  private fresh: boolean
 
   constructor(private options: PiSessionOptions) {
+    this.fresh = options.fresh ?? false
     this.process = new PiProcess({
       ...options,
       onEvent: (event) => this.handle(event),
@@ -76,11 +82,13 @@ export class PiSession {
   }
 
   /** The whole current branch. `get_messages` would leave out what compaction dropped. */
-  async loadHistory(): Promise<void> {
+  async loadHistory(): Promise<SessionEvent[]> {
     const { entries, leafId } = await this.request<{ entries: SessionEntry[]; leafId: string | null }>({
       type: 'get_entries',
     })
-    this.emit(historyEvents(branchOf(entries, leafId)))
+    const events = historyEvents(branchOf(entries, leafId))
+    this.emit(events)
+    return events
   }
 
   async send(text: string, images: ImageAttachment[], mode: SendMode): Promise<void> {
@@ -92,14 +100,40 @@ export class PiSession {
       images: images.length > 0 ? images.map((image) => ({ type: 'image' as const, ...image })) : undefined,
       streamingBehavior: mode,
     })
-    if (disposition !== 'handled') return
+    if (disposition !== 'handled') {
+      if (this.fresh) {
+        this.fresh = false
+        this.options.firstMessage?.(text)
+      }
+      return
+    }
     const before = this.sessionFile
     await this.refreshInfo()
     // An extension command can move pi to another session: a new one, a fork, an older one.
     if (!before || this.sessionFile === before) return
     this.emit([{ type: 'clear', scope: 'conversation' }, { type: 'loading', loading: true }])
-    await this.loadHistory()
+    const history = await this.loadHistory()
+    // A conversation the command just started is as new as the session was.
+    this.fresh = !history.some((event) => event.type === 'user')
     this.emit([{ type: 'loading', loading: false }])
+  }
+
+  /** The conversation pi is on: its id, its name if it has one, and the model that answers in it. */
+  async conversation(): Promise<{ id: string; name: string | null; model: { provider: string; id: string } | null }> {
+    const { sessionId, sessionName, model } = await this.request<RpcSessionState>({ type: 'get_state' })
+    return {
+      id: sessionId,
+      name: sessionName ?? null,
+      model: model ? { provider: model.provider, id: model.id } : null,
+    }
+  }
+
+  /** Names that conversation, unless pi has moved to another one or it was named meanwhile. */
+  async nameConversation(id: string, name: string): Promise<boolean> {
+    const now = await this.conversation()
+    if (now.id !== id || now.name !== null) return false
+    await this.request({ type: 'set_session_name', name })
+    return true
   }
 
   async clearQueue(): Promise<string[]> {

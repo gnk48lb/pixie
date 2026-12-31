@@ -3,6 +3,7 @@
  * nothing is happening in is put to sleep, and started again on the same session file when needed.
  */
 import { existsSync } from 'node:fs'
+import type { ModelRef } from './naming.ts'
 import type {
   DialogAnswer,
   ImageAttachment,
@@ -19,6 +20,10 @@ export interface HubOptions {
   launch: () => Launch
   env: () => NodeJS.ProcessEnv
   emit: (session: string, events: SessionEvent[]) => void
+  /** Makes up a title from a new session's first message, or rejects with why there is none. */
+  title?: (message: string, model: ModelRef) => Promise<string>
+  /** Told why a session was left without a title. */
+  log?: (line: string) => void
   /** How long a process may sit unused before it is put to sleep. */
   idleMs?: number
   /** How many unused processes are kept at most. */
@@ -235,6 +240,8 @@ export class SessionHub {
       cwd: open.dir,
       args: resume ? [...open.trustArgs, '--session', resume] : open.trustArgs,
       env: this.options.env(),
+      fresh: resume === undefined,
+      firstMessage: (text) => void this.giveTitle(open, process, text),
       emit: (events) => {
         if (open.process !== process) return
         for (const event of events) {
@@ -258,6 +265,26 @@ export class SessionHub {
       open.starting = false
       if (replay) this.options.emit(open.id, [{ type: 'loading', loading: false }])
     })()
+  }
+
+  /**
+   * Names a new session after its first message. Nothing waits for this and the session does not count as
+   * busy with it; when it comes to nothing, the session keeps being known by the message.
+   */
+  private async giveTitle(open: Open, process: PiSession, message: string): Promise<void> {
+    const { title, log } = this.options
+    // Pictures alone give nothing to go by.
+    if (!title || !message.trim()) return
+    try {
+      const { id, name, model } = await process.conversation()
+      if (name !== null || !model) return
+      const made = await title(message, model)
+      // Meanwhile the session can have been deleted or closed, or its process put to sleep.
+      if (open.process !== process) throw new Error('its process had been closed')
+      if (!(await process.nameConversation(id, made))) throw new Error('it had moved on or been named')
+    } catch (error) {
+      log?.(`no title for a session: ${(error as Error).message}`)
+    }
   }
 
   private drop(open: Open): Promise<void> {

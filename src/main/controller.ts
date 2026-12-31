@@ -23,6 +23,8 @@ import { exportName, markdownOf, readSaid, writeNew } from './export.ts'
 import { readChanges } from './git.ts'
 import { SessionHub } from './hub.ts'
 import { checkNode, launch, piVersion, sessionHelper, shimDir } from './launch.ts'
+import { logLine } from './log.ts'
+import { Namer } from './naming.ts'
 import { Notifier } from './notifier.ts'
 import { piEnv } from './pi/env.ts'
 import { agentDir, isWithin, needsTrustQuestion, pathKey } from './pi/trust.ts'
@@ -51,7 +53,14 @@ function size(value: number): number {
 }
 
 export class Controller {
-  private hub = new SessionHub({ launch, env: piEnv, emit: (session, events) => this.emit(session, events) })
+  private namer = new Namer({ launch, env: piEnv, cwd: app.getPath('userData') })
+  private hub = new SessionHub({
+    launch,
+    env: piEnv,
+    emit: (session, events) => this.emit(session, events),
+    title: (message, model) => this.namer.title(message, model),
+    log: (line) => logLine(join(app.getPath('userData'), 'pincers.log'), line),
+  })
   private terminals = new Terminals({
     launch,
     shimDir,
@@ -185,7 +194,7 @@ export class Controller {
 
   async close(): Promise<void> {
     this.reminders.clear()
-    await Promise.all([this.hub.closeAll(), this.terminals.closeAll()])
+    await Promise.all([this.hub.closeAll(), this.terminals.closeAll(), this.namer.close()])
   }
 
   /** A reminder was clicked: the window comes forward and goes to that session. */
