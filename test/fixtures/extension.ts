@@ -5,6 +5,11 @@ export default function (pi: ExtensionAPI) {
   pi.on('tool_call', async (event, ctx) => {
     if (event.toolName !== 'bash') return undefined
     const command = String(event.input.command ?? '')
+    // As an extension that keeps to a budget would: it stops the run from inside.
+    if (command.includes('over-budget')) {
+      ctx.abort()
+      return { block: true, reason: 'Over budget.' }
+    }
     if (!command.includes('danger')) return undefined
     const choice = await ctx.ui.select(`Run this command?\n\n  ${command}`, ['Allow once', 'Deny'])
     return choice === 'Allow once' ? undefined : { block: true, reason: 'The user denied this command.' }
