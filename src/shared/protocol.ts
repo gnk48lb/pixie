@@ -166,6 +166,14 @@ export interface StartupInfo {
   piVersion: string
   /** The sessions as they were last listed, to show until they are listed again. */
   saved: SavedSession[]
+  /** A reminder clicked while the window was starting. */
+  show: ShowRequest | null
+}
+
+/** A reminder that was clicked: the session it was about, by id while it is open, else by its file. */
+export interface ShowRequest {
+  session: string | null
+  file: string | null
 }
 
 /** Events of one open session. */
@@ -237,4 +245,6 @@ export interface PincersApi {
   /** Shows a file exported since Pincers started, in its folder. */
   showExport(path: string): Promise<void>
   onEvents(listener: (batches: SessionBatch[]) => void): () => void
+  /** A reminder was clicked. */
+  onShow(listener: (request: ShowRequest) => void): () => void
 }
