@@ -9,38 +9,42 @@ interface Shades {
   edge: string
 }
 
-const PERIWINKLE: Shades = { petal: '#8f9cd6', heart: '#b3bdee', edge: '#6a77b0' }
-const SKY: Shades = { petal: '#9ec5e3', heart: '#c8e3f5', edge: '#6a98b8' }
+const PERIWINKLE: Shades = { petal: '#8f9cd6', heart: '#b3bdee', edge: '#59669f' }
+const SKY: Shades = { petal: '#9ec5e3', heart: '#cbe5f6', edge: '#53809f' }
 
-const OUTER = [
-  [10, 5.5],
-  [14.28, 8.61],
-  [12.65, 13.64],
-  [7.35, 13.64],
-  [5.72, 8.61],
-]
+type Point = [number, number]
+const written = ([x, y]: Point) => `${x.toFixed(2)} ${y.toFixed(2)}`
+const between = ([ax, ay]: Point, [bx, by]: Point): Point => [(ax + bx) / 2, (ay + by) / 2]
 
-const HEART = [
-  'M4.6 9.2C5 5.9 7.6 4.3 10.4 4.5c2.9.2 5 2.2 5.1 5.1c-1.5-1.9-3.3-2.7-5.3-2.6c-2.3.1-4.1.9-5.6 2.2z',
-  'M15.3 9.4c.6 3-.9 5.3-3.4 6.2c-2.6.9-5.4 0-6.7-2.5c2.1 1.1 4 1.3 5.9.7c2.1-.7 3.5-2.3 4.2-4.4z',
-  'M6.3 11.6C5.8 9.2 7.2 7.4 9.4 6.9c2.4-.4 4.2.8 4.7 2.9c-1.1-1.2-2.5-1.6-3.9-1.2c-1.8.5-2.9 1.6-3.9 3z',
-  'M13.1 10.6c.2 2-1.1 3.4-3 3.5c-1.7 0-3-1.1-3.1-2.7c1 1 2.2 1.3 3.4.9c1.3-.4 2.1-1 2.7-1.7z',
-  'M8.5 10.3c0-1.2 1-2 2.1-1.8c1 .2 1.7 1.1 1.5 2.1c-.6-.7-1.3-.9-2-.7c-.7.1-1.2.3-1.6.4z',
-]
+/**
+ * One petal of a rose seen from above: a rim that is a little squared off and uneven, set off the middle.
+ * Each is turned by the golden angle from the one before, so that no two line up and the flower has no
+ * corners or five-fold shape.
+ */
+function petalPath([off, radius]: Point, at: number): string {
+  const turn = ((at * 137.5 + 20) * Math.PI) / 180
+  const points = Array.from({ length: 24 }, (_, step): Point => {
+    const angle = (2 * Math.PI * step) / 24
+    const uneven = 0.02 * Math.cos(3 * (angle - turn)) + 0.012 * Math.cos(2 * (angle - turn) + 1.3)
+    const rim = radius * (1 + uneven) * (1 + 0.035 * Math.cos(4 * (angle - turn)))
+    return [12 + off * Math.cos(turn) + rim * Math.cos(angle), 12 + off * Math.sin(turn) + rim * Math.sin(angle)]
+  })
+  const curves = points.map((point, i) => `Q${written(point)} ${written(between(point, points[(i + 1) % 24]!))}`)
+  return `M${written(between(points[23]!, points[0]!))}${curves.join('')}Z`
+}
 
-/** One rose seen from above, in three shades of one colour so that it still reads at the size of a letter. */
+/** Outermost first: how far off the middle each petal sits, and its size, in a box of 24. */
+const PETALS = ([[2.1, 9], [2.1, 8.8], [2, 8.4], [1.9, 6.8], [1.7, 5.8], [1.4, 4.7], [1.1, 3.7], [0.9, 2.7], [0.6, 1.6]] as Point[]).map(
+  petalPath,
+)
+
+/** Shades of one colour, lighter and darker by turns towards the dark middle, to read at the size of a letter. */
 function Rose({ petal, heart, edge, className }: Shades & { className: string }) {
   return (
-    <svg viewBox="0 0 20 20" className={`size-full ${className}`}>
-      {OUTER.map(([cx, cy]) => (
-        <circle key={`${cx}:${cy}`} cx={cx} cy={cy} r="4.8" fill={petal} stroke={edge} strokeWidth="0.7" />
+    <svg viewBox="0 0 24 24" className={`size-full ${className}`} stroke={edge} strokeWidth="0.85">
+      {PETALS.map((d, at) => (
+        <path key={d} d={d} fill={at === PETALS.length - 1 ? edge : at < 3 || at % 2 === 0 ? petal : heart} />
       ))}
-      <circle cx="10" cy="10" r="6.1" fill={petal} />
-      <g fill={heart} stroke={edge} strokeWidth="0.8" strokeLinejoin="round">
-        {HEART.map((d) => (
-          <path key={d} d={d} />
-        ))}
-      </g>
     </svg>
   )
 }
