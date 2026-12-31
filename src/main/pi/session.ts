@@ -110,6 +110,8 @@ export class PiSession {
   }
 
   async stop(): Promise<string[]> {
+    // Said first: refusing a dialog can be enough to end the run.
+    this.emit([{ type: 'stopping' }])
     // An extension waiting on a dialog would keep the run alive; stopping refuses it.
     for (const id of [...this.dialogs.keys()]) this.answerDialog(id, { cancelled: true })
     const dropped = await this.clearQueue()

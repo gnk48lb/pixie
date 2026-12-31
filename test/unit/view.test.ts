@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionEvent } from '../../src/shared/protocol.ts'
-import { buildSegments, buildTurns } from '../../src/shared/segments.ts'
+import { buildSegments, buildTurns, timedGroup } from '../../src/shared/segments.ts'
 import { initialView, reduce, streamingTokens, type View } from '../../src/shared/view.ts'
 
 const apply = (events: SessionEvent[], view: View = initialView) =>
@@ -145,5 +145,66 @@ describe('turns', () => {
       { type: 'user', text: 'again', at: 40 },
       { type: 'reply', text: '', answered: false, segments: [{ type: 'custom' }] },
     ])
+  })
+})
+
+const call = (id: string) => ({ kind: 'tool' as const, toolCallId: id, name: 'bash', args: { command: id } })
+/** A message of pi's that asks for one call, and the call starting. */
+const calls = (id: string): SessionEvent[] => [
+  { type: 'assistant-start' },
+  { type: 'assistant-end', blocks: [call(id)], stopReason: 'toolUse', outputTokens: 1 },
+  { type: 'tool-start', toolCallId: id, name: 'bash', args: { command: id } },
+]
+const finishes = (id: string): SessionEvent => ({
+  type: 'tool-end',
+  toolCallId: id,
+  name: 'bash',
+  result: { text: 'ok', images: [], isError: false },
+})
+const says = (text: string): SessionEvent[] => [
+  { type: 'assistant-start' },
+  { type: 'assistant-end', blocks: [{ kind: 'text', text }], stopReason: 'stop', outputTokens: 1 },
+]
+
+describe('the run timer', () => {
+  it('runs from the first start to the end, through retries and queued messages', () => {
+    let view = reduce(initialView, { type: 'run-start' }, 1000)
+    view = reduce(view, { type: 'retry', attempt: 1, maxAttempts: 3, error: '529' }, 2000)
+    view = reduce(view, { type: 'run-start' }, 5000)
+    view = reduce(view, { type: 'user', text: 'and then this', images: [] }, 6000)
+    view = reduce(view, { type: 'run-start' }, 7000)
+    expect(view.runStartedAt).toBe(1000)
+    view = reduce(view, { type: 'run-end', aborted: false }, 9000)
+    expect(view.runStartedAt).toBeNull()
+    expect(reduce(view, { type: 'run-start' }, 12_000).runStartedAt).toBe(12_000)
+  })
+
+  it('is told when the person stops the run, until the next one', () => {
+    const stopped = apply([{ type: 'run-start' }, { type: 'stopping' }])
+    expect(stopped.stopping).toBe(true)
+    expect(apply([{ type: 'run-end', aborted: true }], stopped).stopping).toBe(false)
+    expect(apply([{ type: 'run-end', aborted: true }, { type: 'run-start' }], stopped).stopping).toBe(false)
+  })
+
+  it('sits on the last group at work, and on none while pi writes text', () => {
+    const timed = (view: View) => timedGroup(buildTurns(view.items), view.tools)
+    const first = apply([{ type: 'run-start' }, ...calls('a')])
+    expect(timed(first)).toBe('group:a')
+    const writing = apply([finishes('a'), ...says('Now the tests.')], first)
+    expect(timed(writing)).toBeNull()
+    const second = apply(calls('b'), writing)
+    expect(timed(second)).toBe('group:b')
+    expect(timed(apply([finishes('b')], second))).toBeNull()
+  })
+
+  it('takes the calls of a failed message as never run, so that no old group holds the timer', () => {
+    const view = apply([
+      { type: 'run-start' },
+      { type: 'assistant-start' },
+      { type: 'assistant-end', blocks: [call('a')], stopReason: 'error', error: '529', outputTokens: 0 },
+      { type: 'retry', attempt: 1, maxAttempts: 3, error: '529' },
+    ])
+    expect(view.tools.a!.status).toBe('cancelled')
+    expect(timedGroup(buildTurns(view.items), view.tools)).toBeNull()
   })
 })

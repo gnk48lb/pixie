@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { parseChecklist } from '../../shared/checklist.ts'
-import { buildTurns, type ReplySegment } from '../../shared/segments.ts'
+import { buildTurns, type ReplySegment, timedGroup } from '../../shared/segments.ts'
 import { folderName } from '../../shared/format.ts'
 import type { View } from '../../shared/view.ts'
 import { reportError, useSession } from '../store.ts'
@@ -88,6 +88,9 @@ export function Conversation({ view }: { view: View }) {
     view.dialogs.length > 0
       ? (Object.values(view.tools).find((tool) => tool.status === 'running' || tool.status === 'pending')?.id ?? null)
       : null
+  // One timer for the whole run. It is on the group at work, and at the end of the conversation between them.
+  const since = view.running && !view.stopping ? view.runStartedAt : null
+  const timed = since === null ? null : timedGroup(turns, view.tools)
 
   const render = (segment: ReplySegment) => {
     switch (segment.type) {
@@ -99,7 +102,15 @@ export function Conversation({ view }: { view: View }) {
         )
       case 'group':
         return (
-          <ToolGroup key={segment.key} id={segment.key} entries={segment.entries} tools={view.tools} projectDir={view.projectDir} waitingId={waitingId} />
+          <ToolGroup
+            key={segment.key}
+            id={segment.key}
+            entries={segment.entries}
+            tools={view.tools}
+            projectDir={view.projectDir}
+            waitingId={waitingId}
+            since={segment.key === timed ? since : null}
+          />
         )
       case 'custom':
         return (
@@ -150,7 +161,7 @@ export function Conversation({ view }: { view: View }) {
           {checklists.map(({ key, items }) => (
             <TaskCard key={key} items={items} running={view.running} />
           ))}
-          <Indicator view={view} />
+          <Indicator view={view} since={timed === null ? since : null} />
           {view.dialogs[0] && <DialogCard key={view.dialogs[0].id} dialog={view.dialogs[0]} count={view.dialogs.length} />}
           {view.exit && <ExitCard code={view.exit.code} stderr={view.exit.stderr} />}
         </div>

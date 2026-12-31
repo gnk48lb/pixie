@@ -131,6 +131,9 @@ export type SessionEvent =
   /** `file`: the saved session being opened, which pi reports only once it has started. */
   | { type: 'project'; dir: string; file?: string }
   | { type: 'run-start' }
+  /** The person pressed Stop. An extension that aborts a run does not send this. */
+  | { type: 'stopping' }
+  /** pi has nothing left to do: retries, compaction and queued messages are over too. */
   | { type: 'run-end'; aborted: boolean }
   /** `at`: when pi recorded the message, in milliseconds. */
   | { type: 'user'; text: string; images: ImageAttachment[]; at?: number }

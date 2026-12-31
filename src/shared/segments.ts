@@ -1,5 +1,5 @@
 import type { ImageAttachment, NoticeLevel } from './protocol.ts'
-import type { Item } from './view.ts'
+import type { Item, ToolState } from './view.ts'
 
 export type GroupEntry =
   | { type: 'tool'; id: string }
@@ -14,6 +14,21 @@ export type Segment =
   | { type: 'error'; key: string; text: string }
 
 export type ReplySegment = Exclude<Segment, { type: 'user' }>
+
+/** Whether pi is still at work on something in the group. */
+export function isLive(entries: GroupEntry[], tools: Record<string, ToolState>): boolean {
+  return entries.some((entry) => {
+    if (entry.type === 'thinking') return entry.live
+    const status = tools[entry.id]?.status
+    return status === 'running' || status === 'pending'
+  })
+}
+
+/** The group that shows the run's timer: the last one at work. Null while none is, as when pi writes text. */
+export function timedGroup(turns: Turn[], tools: Record<string, ToolState>): string | null {
+  const groups = turns.flatMap((turn) => (turn.type === 'reply' ? turn.segments : [])).filter((segment) => segment.type === 'group')
+  return groups.findLast((group) => isLive(group.entries, tools))?.key ?? null
+}
 
 export type Turn =
   /** A message of the person's own. */

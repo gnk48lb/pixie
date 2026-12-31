@@ -57,6 +57,8 @@ export interface View {
   tools: Record<string, ToolState>
   running: boolean
   runStartedAt: number | null
+  /** The person pressed Stop during the run under way. */
+  stopping: boolean
   /** Output tokens of the messages finished in this run. */
   finishedTokens: number
   /** Guess for the message being streamed, from the text received. */
@@ -88,6 +90,7 @@ export const initialView: View = {
   tools: {},
   running: false,
   runStartedAt: null,
+  stopping: false,
   finishedTokens: 0,
   estimatedTokens: 0,
   reportedTokens: 0,
@@ -135,13 +138,16 @@ export function reduce(view: View, event: ViewEvent, now: number = Date.now()): 
         ...view,
         running: true,
         runStartedAt: now,
+        stopping: false,
         finishedTokens: 0,
         estimatedTokens: 0,
         reportedTokens: 0,
         exit: null,
       }
+    case 'stopping':
+      return { ...view, stopping: true }
     case 'run-end':
-      return { ...settle(view), running: false, runStartedAt: null, retry: null }
+      return { ...settle(view), running: false, runStartedAt: null, stopping: false, retry: null }
     case 'user':
       return push(view, { kind: 'user', id: view.nextId, text: event.text, images: event.images, at: event.at })
     case 'custom':
@@ -183,8 +189,14 @@ export function reduce(view: View, event: ViewEvent, now: number = Date.now()): 
       let next = view.items.some(isStreaming)
         ? updateStreaming(view, (item) => ({ ...item, ...finished }))
         : push(view, { kind: 'assistant', id: view.nextId, blocks: [], streaming: false, ...finished } as AssistantItem)
+      // pi runs none of the calls of a message that failed or was cut off.
+      const dropped = event.stopReason === 'error' || event.stopReason === 'aborted'
       for (const block of event.blocks) {
-        if (block.kind === 'tool') next = addPendingTool(next, block.toolCallId, block.name, block.args)
+        if (block.kind !== 'tool') continue
+        next = addPendingTool(next, block.toolCallId, block.name, block.args)
+        if (dropped && next.tools[block.toolCallId]?.status === 'pending') {
+          next = setTool(next, block.toolCallId, { status: 'cancelled' })
+        }
       }
       return {
         ...next,
@@ -261,6 +273,7 @@ export function reduce(view: View, event: ViewEvent, now: number = Date.now()): 
         ...settle(view),
         running: false,
         runStartedAt: null,
+        stopping: false,
         retry: null,
         compacting: false,
         dialogs: [],
