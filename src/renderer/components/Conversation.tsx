@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { parseChecklist } from '../../shared/checklist.ts'
-import { buildTurns, type ReplySegment, timedGroup } from '../../shared/segments.ts'
+import { buildTurns, liveGroups, type ReplySegment } from '../../shared/segments.ts'
 import { folderName } from '../../shared/format.ts'
 import type { View } from '../../shared/view.ts'
 import { reportError, useSession } from '../store.ts'
@@ -88,9 +88,11 @@ export function Conversation({ view }: { view: View }) {
     view.dialogs.length > 0
       ? (Object.values(view.tools).find((tool) => tool.status === 'running' || tool.status === 'pending')?.id ?? null)
       : null
-  // One timer for the whole run. It is on the group at work, and at the end of the conversation between them.
-  const since = view.running && !view.stopping ? view.runStartedAt : null
-  const timed = since === null ? null : timedGroup(turns, view.tools)
+  const going = view.running && !view.stopping
+  const live = liveGroups(turns, view.tools, going)
+  // One timer for the whole run. It is on the group at work, and at the end of the conversation when none is.
+  const since = going ? view.runStartedAt : null
+  const timed = since === null ? undefined : live.at(-1)
 
   const render = (segment: ReplySegment) => {
     switch (segment.type) {
@@ -109,6 +111,8 @@ export function Conversation({ view }: { view: View }) {
             tools={view.tools}
             projectDir={view.projectDir}
             waitingId={waitingId}
+            live={live.includes(segment.key)}
+            asking={view.dialogs.length > 0}
             since={segment.key === timed ? since : null}
           />
         )
@@ -161,7 +165,7 @@ export function Conversation({ view }: { view: View }) {
           {checklists.map(({ key, items }) => (
             <TaskCard key={key} items={items} running={view.running} />
           ))}
-          <Indicator view={view} since={timed === null ? since : null} />
+          <Indicator view={view} since={timed === undefined ? since : null} />
           {view.dialogs[0] && <DialogCard key={view.dialogs[0].id} dialog={view.dialogs[0]} count={view.dialogs.length} />}
           {view.exit && <ExitCard code={view.exit.code} stderr={view.exit.stderr} />}
         </div>
