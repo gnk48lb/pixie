@@ -1,4 +1,5 @@
 /** Answers the renderer's requests. The sessions themselves are the hub's. */
+import { randomUUID } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -14,6 +15,7 @@ import type {
   SessionBatch,
   SessionEvent,
   Settings,
+  ShowRequest,
   StartupInfo,
   TerminalEvent,
 } from '../shared/protocol.ts'
@@ -21,11 +23,14 @@ import { exportName, markdownOf, readSaid, writeNew } from './export.ts'
 import { readChanges } from './git.ts'
 import { SessionHub } from './hub.ts'
 import { checkNode, launch, piVersion, sessionHelper, shimDir } from './launch.ts'
+import { Notifier } from './notifier.ts'
 import { piEnv } from './pi/env.ts'
 import { agentDir, isWithin, needsTrustQuestion, pathKey } from './pi/trust.ts'
+import { Reminders } from './reminders.ts'
 import { cachedSessions, isSessionFile, listSavedSessions, logListing } from './sessions.ts'
 import type { Store } from './store.ts'
 import { Terminals } from './terminals.ts'
+import type { ToastTarget } from './toast.ts'
 
 const MAX_TEXT = 2_000_000
 const MAX_IMAGES = 20
@@ -34,7 +39,7 @@ const IMAGE_TYPE = /^image\/(png|jpeg|gif|webp)$/
 const THINKING_LEVELS = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
 type Handlers = {
-  [Name in Exclude<keyof PincersApi, 'onEvents' | 'onTerminal'>]: (
+  [Name in Exclude<keyof PincersApi, 'onEvents' | 'onTerminal' | 'onShow'>]: (
     ...args: Parameters<PincersApi[Name]>
   ) => ReturnType<PincersApi[Name]>
 }
@@ -71,11 +76,32 @@ export class Controller {
   private queue: SessionBatch[] = []
   private flushing: NodeJS.Timeout | null = null
   private asking = false
+  /** Tells this start of Pincers from earlier ones: session ids begin again with each. */
+  private readonly run = randomUUID()
+  private notifier: Notifier
+  private reminders: Reminders
+  /** The window's page has asked for its start, so it is there to be told things. */
+  private started = false
+  private pendingShow: ShowRequest | null = null
 
   constructor(
     private window: BrowserWindow,
     private store: Store,
-  ) {}
+  ) {
+    this.notifier = new Notifier(window, (target) => this.bringUp(target))
+    this.reminders = new Reminders(
+      {
+        focused: () => !window.isDestroyed() && window.isFocused() && !window.isMinimized(),
+        onScreen: () => this.hub.onScreen,
+        show: (reminder) => {
+          if (window.isDestroyed()) return
+          this.notifier.show(reminder, { run: this.run, session: reminder.session, file: reminder.file })
+        },
+        withdraw: (key) => this.notifier.withdraw(key),
+      },
+      app.getPath('home'),
+    )
+  }
 
   register(): void {
     const handlers: Handlers = {
@@ -158,10 +184,22 @@ export class Controller {
   }
 
   async close(): Promise<void> {
+    this.reminders.clear()
     await Promise.all([this.hub.closeAll(), this.terminals.closeAll()])
   }
 
+  /** A reminder was clicked: the window comes forward and goes to that session. */
+  private bringUp({ run, session, file }: ToastTarget): void {
+    if (this.window.isDestroyed()) return
+    if (this.window.isMinimized()) this.window.restore()
+    this.window.focus()
+    const request = { session: run === this.run && this.hub.has(session) ? session : null, file }
+    if (this.started) this.window.webContents.send('pincers:show', request)
+    else this.pendingShow = request
+  }
+
   private async startup(): Promise<StartupInfo> {
+    this.started = false
     // A reloaded window starts from nothing, so the old sessions go.
     await this.close()
     const recents = this.store.recents
@@ -169,7 +207,10 @@ export class Controller {
     // Reading the sessions can take long after a restart of the computer; the last list is shown meanwhile.
     const cached = cachedSessions(this.sessionCache())
     this.remember(cached)
-    return { recents, piVersion: piVersion(), saved: cached.sessions }
+    const info = { recents, piVersion: piVersion(), saved: cached.sessions, show: this.pendingShow }
+    this.pendingShow = null
+    this.started = true
+    return info
   }
 
   private sessionCache(): string {
@@ -217,6 +258,7 @@ export class Controller {
     const session = typeof file === 'string' ? this.listed.get(file) : undefined
     if (!session || !isSessionFile(session.file, this.sessionRoot)) throw new Error('Unknown session')
     const closed = await this.hub.forget(session.file)
+    for (const id of closed) this.reminders.forget(id)
     this.queue = this.queue.filter((batch) => !closed.includes(batch.session))
     await rm(session.file, { force: true })
     this.deleted.add(session.file)
@@ -259,7 +301,10 @@ export class Controller {
   }
 
   private async openSaved(file: string): Promise<OpenResult> {
-    const session = typeof file === 'string' ? this.listed.get(file) : undefined
+    if (typeof file !== 'string') throw new Error('Unknown session')
+    // A reminder can point at a session the list from the last start does not have yet.
+    if (!this.listed.has(file)) await this.listSessions()
+    const session = this.listed.get(file)
     if (!session) throw new Error('Unknown session')
     // pi does not lock session files: two processes writing one would split its history.
     const already = this.hub.find(session.file)
@@ -346,6 +391,7 @@ export class Controller {
   }
 
   private emit(session: string, events: SessionEvent[]): void {
+    for (const event of events) this.reminders.see(session, event)
     const last = this.queue.at(-1)
     if (last?.session === session) last.events.push(...events)
     else this.queue.push({ session, events: [...events] })

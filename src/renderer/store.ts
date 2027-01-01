@@ -1,6 +1,6 @@
 /** The views of the open sessions, fed by backend events, and which one is on screen. */
 import { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react'
-import type { OpenResult, SavedSession, SessionBatch } from '../shared/protocol.ts'
+import type { OpenResult, SavedSession, SessionBatch, ShowRequest } from '../shared/protocol.ts'
 import { dirKey } from '../shared/sidebar.ts'
 import { initialView, reduce, type View, type ViewEvent } from '../shared/view.ts'
 
@@ -150,6 +150,14 @@ export async function openSaved(file: string): Promise<void> {
   // The list may be an old one, with a session that is gone.
   if (!shown) refreshSaved()
 }
+
+/** To the session a clicked reminder was about, opening it again if need be. */
+export function showSession({ session, file }: ShowRequest): void {
+  if (session && state.views.has(session)) activate(session)
+  else if (file) void openSaved(file)
+}
+
+window.pincers.onShow(showSession)
 
 /** Shows the last list while the sessions are being listed. */
 export function showCached(saved: SavedSession[]): void {

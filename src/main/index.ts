@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, Menu, nativeTheme, screen, session } from 'electron'
 import { contextItems } from './contextMenu.ts'
 import { Controller } from './controller.ts'
+import { identify } from './notifier.ts'
 import { type Bounds, Store } from './store.ts'
 
 const BACKGROUND = '#151515'
@@ -9,6 +10,7 @@ const BACKGROUND = '#151515'
 // Electron would name the data folder after the product, with its capital. A folder given on the command
 // line (the end-to-end tests do) stays as given.
 if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', join(app.getPath('appData'), 'pincers'))
+identify()
 
 function visible(bounds: Bounds): boolean {
   return screen.getAllDisplays().some(({ workArea }) => {

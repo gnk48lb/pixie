@@ -21,6 +21,7 @@ import {
   reportError,
   SessionContext,
   showCached,
+  showSession,
   useWorkspace,
 } from './store.ts'
 
@@ -132,6 +133,7 @@ export function App() {
       setStartup(info)
       showCached(info.saved)
       refreshSaved()
+      if (info.show) showSession(info.show)
     }, reportError)
   }, [])
 

@@ -1,7 +1,7 @@
 /** Consecutive tool calls and thinking, folded under one line that says what happened. */
 import { formatElapsed } from '../../shared/format.ts'
-import type { GroupEntry } from '../../shared/segments.ts'
-import { diffCounts, groupSummary, parseDiff, runningLabel, stringArg, toolKind, toolTitle } from '../../shared/tools.ts'
+import { type GroupEntry, groupTitle } from '../../shared/segments.ts'
+import { diffCounts, parseDiff, stringArg, toolKind, toolTitle } from '../../shared/tools.ts'
 import type { ToolState } from '../../shared/view.ts'
 import { extensionOf } from '../highlight.ts'
 import { dataUrl } from '../images.ts'
@@ -10,7 +10,7 @@ import { useNow } from '../useNow.ts'
 import { Highlighted } from './CodeBlock.tsx'
 import { DiffRows } from './DiffRows.tsx'
 import { ChevronDown, ChevronRight } from './icons.tsx'
-import { SpinningDots } from './Indicator.tsx'
+import { Roses } from './Indicator.tsx'
 
 interface Props {
   /** Identifies the group, so that it stays open once opened. */
@@ -20,6 +20,12 @@ interface Props {
   projectDir: string | null
   /** The call an open dialog is most likely about. */
   waitingId: string | null
+  /** pi is at work on this group: it has the roses and is headed by its current line. */
+  live: boolean
+  /** A question is open, so pi is waiting for the person and nothing shimmers. */
+  asking: boolean
+  /** When the run began, if this is the group that shows its timer. */
+  since: number | null
 }
 
 /** Whether something was opened. Only a click changes it, and it lasts while the app runs. */
@@ -28,37 +34,35 @@ function useOpened(id: string): [boolean, () => void] {
   return [open, () => setOpen((current) => !current)]
 }
 
-export function ToolGroup({ id, entries, tools, projectDir, waitingId }: Props) {
+export function ToolGroup({ id, entries, tools, projectDir, waitingId, live, asking, since }: Props) {
   // Following the run instead would open and close it between every two calls.
   const [open, toggle] = useOpened(id)
-  const calls = entries.flatMap((entry) => (entry.type === 'tool' && tools[entry.id] ? [tools[entry.id]!] : []))
-  const active = calls.filter((call) => call.status === 'running' || call.status === 'pending')
-  const thinking = entries.some((entry) => entry.type === 'thinking' && entry.live)
-  const live = active.length > 0 || thinking
-  const waiting = !open && calls.some((call) => call.id === waitingId)
-  const started = Math.min(...active.flatMap((call) => (call.startedAt ? [call.startedAt] : [])))
-  const now = useNow(live)
+  const waiting = !open && entries.some((entry) => entry.type === 'tool' && entry.id === waitingId)
+  const now = useNow(since !== null)
 
   const only = entries.length === 1 && entries[0]!.type === 'thinking' ? entries[0] : null
-  const label = active.length > 0 ? runningLabel(active) : thinking ? 'Thinking…' : groupSummary(calls) || 'Thought'
+  const title = groupTitle(entries, tools, live, waitingId, projectDir)
 
   return (
-    // What pi did, not what it said: selecting and copying a reply passes over it.
-    <div className="mb-2 select-none">
+    // The lines that open and close are controls and cannot be selected; what they open can be.
+    <div className="mb-2">
       <button
-        className={`my-0.5 flex w-full items-center gap-2 px-1 py-0.5 text-left ${live ? 'text-fg' : 'text-muted hover:text-fg'}`}
+        data-testid="group-header"
+        className={`my-0.5 flex w-full items-center gap-2 px-1 py-0.5 text-left select-none ${live ? 'text-fg' : 'text-muted hover:text-fg'}`}
         aria-expanded={open}
         onClick={toggle}
       >
-        {live && <SpinningDots />}
-        <span>{label}</span>
-        {Number.isFinite(started) && <span className="text-faint">{formatElapsed(now - started)}</span>}
+        {live && <Roses />}
+        <span className={`min-w-0 truncate ${title.mono ? 'font-mono text-[13.5px]' : ''} ${live && !asking ? 'shimmer' : ''}`}>
+          {title.text}
+        </span>
+        {since !== null && <span className="shrink-0 whitespace-nowrap text-faint">{formatElapsed(now - since)}</span>}
         {open ? <ChevronDown /> : <ChevronRight />}
-        {waiting && <span className="pl-2 text-[13px] text-warn">Waiting for your answer</span>}
+        {waiting && <span className="shrink-0 pl-2 text-[13px] whitespace-nowrap text-warn">Waiting for your answer</span>}
       </button>
       {open && only && <ThinkingText text={only.text} />}
       {open && !only && (
-        <div className="overflow-hidden rounded-xl border border-line">
+        <div className="overflow-hidden rounded-[10px] border border-line">
           {entries.map((entry) =>
             entry.type === 'thinking' ? (
               <ThinkingRow key={entry.key} id={entry.key} text={entry.text} live={entry.live} />
@@ -75,7 +79,7 @@ export function ToolGroup({ id, entries, tools, projectDir, waitingId }: Props) 
 }
 
 const row =
-  'flex h-[36px] w-full items-center gap-[7px] overflow-hidden px-[9px] text-left text-[14px] whitespace-nowrap text-[#94928c] hover:text-fg'
+  'flex h-[33px] w-full items-center gap-[7px] overflow-hidden px-[8px] text-left text-[15px] whitespace-nowrap text-[#94928c] select-none hover:text-fg'
 
 function ThinkingText({ text }: { text: string }) {
   return <div className="mx-3 mb-2.5 text-[14px] whitespace-pre-wrap text-muted [overflow-wrap:anywhere]">{text}</div>
@@ -85,7 +89,7 @@ function ThinkingRow({ id, text, live }: { id: string; text: string; live: boole
   const [open, toggle] = useOpened(id)
   return (
     <div className="border-line not-first:border-t">
-      <button className={row} aria-expanded={open} onClick={toggle}>
+      <button data-testid="group-row" className={row} aria-expanded={open} onClick={toggle}>
         <span className={live ? 'shimmer' : ''}>{live ? 'Thinking…' : 'Thought'}</span>
         {open ? <ChevronDown /> : <ChevronRight />}
       </button>
@@ -107,8 +111,8 @@ function ToolRow({ tool, projectDir, waiting }: RowProps) {
   const running = tool.status === 'running' && !waiting
   return (
     <div className="border-line not-first:border-t">
-      <button className={row} aria-expanded={open} onClick={toggle}>
-        <span className={`truncate ${title.mono ? 'font-mono text-[12.5px]' : ''} ${running ? 'shimmer' : ''}`}>
+      <button data-testid="group-row" className={row} aria-expanded={open} onClick={toggle}>
+        <span className={`truncate ${title.mono ? 'font-mono text-[13.5px]' : ''} ${running ? 'shimmer' : ''}`}>
           {title.text}
         </span>
         {counts && counts.added > 0 && <span className="text-add">+{counts.added}</span>}

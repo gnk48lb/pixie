@@ -1,5 +1,6 @@
 import type { ImageAttachment, NoticeLevel } from './protocol.ts'
-import type { Item } from './view.ts'
+import { groupSummary, runningLabel, toolTitle, type ToolTitle } from './tools.ts'
+import type { Item, ToolState } from './view.ts'
 
 export type GroupEntry =
   | { type: 'tool'; id: string }
@@ -14,6 +15,58 @@ export type Segment =
   | { type: 'error'; key: string; text: string }
 
 export type ReplySegment = Exclude<Segment, { type: 'user' }>
+
+/** Whether something in the group is unfinished: a call yet to run or running, or thinking being written. */
+function isUnfinished(entries: GroupEntry[], tools: Record<string, ToolState>): boolean {
+  return entries.some((entry) => {
+    if (entry.type === 'thinking') return entry.live
+    const status = tools[entry.id]?.status
+    return status === 'running' || status === 'pending'
+  })
+}
+
+/**
+ * The groups pi is at work on, in the order shown; the last of them has the run's timer. A group is one while
+ * something in it is unfinished and, while the run goes on (and was not stopped), while nothing follows it:
+ * between a call that finished and the next reply, what pi does next will most likely go there.
+ */
+export function liveGroups(turns: Turn[], tools: Record<string, ToolState>, going: boolean): string[] {
+  const last = turns.at(-1)
+  const end = going && last?.type === 'reply' ? last.segments.at(-1) : undefined
+  return turns
+    .flatMap((turn) => (turn.type === 'reply' ? turn.segments : []))
+    .flatMap((segment) =>
+      segment.type === 'group' && (segment === end || isUnfinished(segment.entries, tools)) ? [segment.key] : [],
+    )
+}
+
+/**
+ * What heads a group. At rest, a summary of what was done. At work, the line that is current: the call waiting
+ * for an answer, else what is under way, else the last line, which is what just finished.
+ */
+export function groupTitle(
+  entries: GroupEntry[],
+  tools: Record<string, ToolState>,
+  live: boolean,
+  waitingId: string | null,
+  projectDir: string | null,
+): ToolTitle {
+  if (live) {
+    const current =
+      entries.find((entry) => entry.type === 'tool' && entry.id === waitingId) ??
+      entries.findLast((entry) => (entry.type === 'thinking' ? entry.live : tools[entry.id]?.status === 'running')) ??
+      entries.findLast((entry) => entry.type === 'thinking' || tools[entry.id] !== undefined)
+    if (current?.type === 'thinking') return { text: current.live ? 'Thinking…' : 'Thought', mono: false }
+    const call = current && tools[current.id]
+    if (call) {
+      // While its arguments are being written, the bare name of the tool would say little.
+      const unwritten = call.status === 'pending' && Object.keys(call.args).length === 0
+      return unwritten ? { text: runningLabel([call]), mono: false } : toolTitle(call.name, call.args, projectDir)
+    }
+  }
+  const calls = entries.flatMap((entry) => (entry.type === 'tool' && tools[entry.id] ? [tools[entry.id]!] : []))
+  return { text: groupSummary(calls) || 'Thought', mono: false }
+}
 
 export type Turn =
   /** A message of the person's own. */

@@ -131,6 +131,9 @@ export type SessionEvent =
   /** `file`: the saved session being opened, which pi reports only once it has started. */
   | { type: 'project'; dir: string; file?: string }
   | { type: 'run-start' }
+  /** The person pressed Stop. An extension that aborts a run does not send this. */
+  | { type: 'stopping' }
+  /** pi has nothing left to do: retries, compaction and queued messages are over too. */
   | { type: 'run-end'; aborted: boolean }
   /** `at`: when pi recorded the message, in milliseconds. */
   | { type: 'user'; text: string; images: ImageAttachment[]; at?: number }
@@ -163,6 +166,14 @@ export interface StartupInfo {
   piVersion: string
   /** The sessions as they were last listed, to show until they are listed again. */
   saved: SavedSession[]
+  /** A reminder clicked while the window was starting. */
+  show: ShowRequest | null
+}
+
+/** A reminder that was clicked: the session it was about, by id while it is open, else by its file. */
+export interface ShowRequest {
+  session: string | null
+  file: string | null
 }
 
 /** Events of one open session. */
@@ -234,4 +245,6 @@ export interface PincersApi {
   /** Shows a file exported since Pincers started, in its folder. */
   showExport(path: string): Promise<void>
   onEvents(listener: (batches: SessionBatch[]) => void): () => void
+  /** A reminder was clicked. */
+  onShow(listener: (request: ShowRequest) => void): () => void
 }

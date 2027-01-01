@@ -86,12 +86,21 @@ export class SessionHub {
     return open.id
   }
 
-  /** The open session that has this file. */
   /** The folder a session works in. */
   dirOf(id: string): string {
     return this.get(id).dir
   }
 
+  /** The session the window shows. */
+  get onScreen(): string | null {
+    return this.active
+  }
+
+  has(id: string): boolean {
+    return this.sessions.has(id)
+  }
+
+  /** The open session that has this file. */
   find(file: string): { session: string; dir: string } | null {
     const key = pathKey(file)
     const open = [...this.sessions.values()].find((each) => each.file !== null && pathKey(each.file) === key)

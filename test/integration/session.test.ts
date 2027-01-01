@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Reminders } from '../../src/main/reminders.ts'
+import type { SessionEvent } from '../../src/shared/protocol.ts'
 import type { AssistantItem, Item, View } from '../../src/shared/view.ts'
 import { createSandbox, type Sandbox } from './sandbox.ts'
 
@@ -18,6 +20,21 @@ const texts = (view: View) =>
 const users = (view: View) =>
   view.items.filter((item): item is Extract<Item, { kind: 'user' }> => item.kind === 'user').map((item) => item.text)
 const toasts = (view: View) => view.toasts.map((toast) => toast.text)
+
+/** What the reminders would say of these events, had each run among them taken just over a minute. */
+function remindersOf(events: SessionEvent[]): string[] {
+  const said: string[] = []
+  const host = { focused: () => false, onScreen: () => null, show: ({ body }: { body: string }) => void said.push(body), withdraw: () => {} }
+  const reminders = new Reminders(host, box.root)
+  let now = 0
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+  for (const event of events) {
+    if (event.type === 'run-end') now += 61_000
+    reminders.see('s1', event)
+  }
+  clock.mockRestore()
+  return said
+}
 
 describe('a run', () => {
   it('streams thinking, a tool call and the reply', async () => {
@@ -86,6 +103,25 @@ describe('a run', () => {
     expect(view.queue).toEqual({ steering: [], followUp: [] })
     expect(assistants(view).at(-1)!.aborted).toBe(true)
     expect(users(view)).toEqual(['Write a lot'])
+  })
+
+  it('gives the reminders what tells an extension’s abort from the person’s Stop', async () => {
+    box.model.queue({ tools: [{ name: 'bash', args: { command: 'echo over-budget > made.txt' } }] })
+    const run = await box.open()
+    await run.session.send('Spend it all', [], 'steer')
+    await run.settled()
+    expect(existsSync(join(box.project, 'made.txt'))).toBe(false)
+    expect(remindersOf(run.events)).toEqual(['Aborted after 1m 1s'])
+
+    const from = run.events.length
+    box.model.queue({ text: 'word '.repeat(200), delayMs: 40 })
+    await run.session.send('Write a lot', [], 'steer')
+    await run.until((view) => texts(view).some((text) => text.startsWith('word')))
+    await run.session.stop()
+    await run.settled()
+    const stopped = run.events.slice(from)
+    expect(stopped.filter((event) => event.type === 'run-end')).toEqual([{ type: 'run-end', aborted: true }])
+    expect(remindersOf(stopped)).toEqual([])
   })
 
   it('delivers a steering message while the run is going', async () => {

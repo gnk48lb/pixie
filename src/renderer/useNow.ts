@@ -1,9 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 
 /** The current time, refreshed every second while `active`. */
 export function useNow(active: boolean): number {
   const [now, setNow] = useState(Date.now)
-  useEffect(() => {
+  // Before the screen is painted: something that starts counting must not show an old time first.
+  useLayoutEffect(() => {
     if (!active) return
     setNow(Date.now())
     const timer = setInterval(() => setNow(Date.now()), 1000)

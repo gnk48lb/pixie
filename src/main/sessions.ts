@@ -3,10 +3,11 @@
  * keeps what it read in a cache file of Pincers' own, so the list can be shown before it has run.
  */
 import { execFile } from 'node:child_process'
-import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
 import type { SavedSession } from '../shared/protocol.ts'
+import { logLine } from './log.ts'
 import { agentDir, readJson } from './pi/trust.ts'
 
 export interface ListOptions {
@@ -70,23 +71,11 @@ export function isSessionFile(file: string, root: string): boolean {
   return !!root && file.endsWith('.jsonl') && !!inside && !inside.startsWith('..') && !isAbsolute(inside)
 }
 
-const MAX_LOG = 100 * 1024
-
 /** One line per listing, for finding out where the time of a slow one went. */
 export function logListing(file: string, { files, bytes, read, full, loadMs, scanMs, readMs }: Listed['stats']): void {
-  const line =
-    `${new Date().toISOString()} sessions=${files} MB=${(bytes / 1e6).toFixed(1)} read=${read}${full ? ' (all)' : ''}` +
-    ` load=${loadMs}ms scan=${scanMs}ms read=${readMs}ms\n`
-  try {
-    let size = 0
-    try {
-      size = statSync(file).size
-    } catch {
-      // Not written yet.
-    }
-    if (size > MAX_LOG) writeFileSync(file, line)
-    else appendFileSync(file, line)
-  } catch {
-    // The log is only a help.
-  }
+  logLine(
+    file,
+    `sessions=${files} MB=${(bytes / 1e6).toFixed(1)} read=${read}${full ? ' (all)' : ''}` +
+      ` load=${loadMs}ms scan=${scanMs}ms read=${readMs}ms`,
+  )
 }

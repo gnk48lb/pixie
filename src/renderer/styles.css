@@ -98,15 +98,40 @@
     background-position: -50% 0;
   }
 }
-.dot {
-  animation: pulse 1.2s ease-in-out infinite;
+/* The roses and the dots that say pi is at work. Only transforms and opacity move, which costs next to nothing. */
+.bloom {
+  animation: bloom 2.4s ease-in-out infinite;
 }
-@keyframes pulse {
+.bloom-later {
+  animation-delay: -1.2s;
+}
+@keyframes bloom {
   0%,
+  100% {
+    transform: scale(0.86);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+.turn {
+  animation: turn 9s linear infinite;
+}
+.turn-back {
+  animation-duration: 7s;
+  animation-direction: reverse;
+}
+.typing {
+  opacity: 0.3;
+  animation: typing 1.2s ease-in-out infinite;
+}
+@keyframes typing {
+  0%,
+  60%,
   100% {
     opacity: 0.3;
   }
-  35% {
+  30% {
     opacity: 1;
   }
 }
@@ -125,9 +150,14 @@
     background: none;
     color: var(--color-fg);
   }
-  .dot,
+  .bloom,
+  .turn,
+  .typing,
   .spinner {
     animation: none;
+  }
+  .typing:first-child {
+    opacity: 1;
   }
 }
 
