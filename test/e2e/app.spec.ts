@@ -178,11 +178,12 @@ test('checklist, confirmation, steering and stop', async () => {
 
   box.model.queue({ text: '好，先跑全部测试。', tools: [{ name: 'bash', args: { command: busyFor(20), description: '跑全部测试' } }] })
   await say('再跑一遍全部测试。')
-  // A group of calls opens only when asked to, and then stays open.
-  const group = page.getByRole('button', { name: /Running a command/ })
+  // A group of calls opens only when asked to, and then stays open. At work it is headed by the call under
+  // way, so the header and the row under it read the same.
+  const group = page.getByTestId('group-header').filter({ hasText: '跑全部测试' })
   await expect(group).toHaveAttribute('aria-expanded', 'false')
   await group.click()
-  const call = page.getByRole('button', { name: '跑全部测试' })
+  const call = page.getByTestId('group-row').filter({ hasText: '跑全部测试' })
   await expect(call).toBeVisible()
   // The run's one timer is on the group that is running, and not at the end of the conversation too.
   await expect(group).toContainText(/\d+s/)
@@ -266,7 +267,7 @@ test('keeps sessions running side by side, and asks before closing on one', asyn
     }, response)
   const asked = () => app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)
   const closeWindow = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close())
-  const running = page.getByRole('button', { name: /Running a command/ })
+  const running = page.getByTestId('group-header').filter({ hasText: '跑全部测试' })
 
   await answer(1) // Keep working
   box.model.queue({ tools: [{ name: 'bash', args: { command: busyFor(40), description: '跑全部测试' } }] })
@@ -319,6 +320,40 @@ test('keeps sessions running side by side, and asks before closing on one', asyn
   const exited = app.waitForEvent('close')
   await closeWindow()
   await exited
+})
+
+test('keeps the roses and the timer on a group from a call that finished to the next reply', async () => {
+  await openProject()
+  // No description, so the command itself heads the group, too long for one line. "(danger)" asks first.
+  const command = `echo done # (danger) ${'很长的说明 '.repeat(20)}`
+  box.model.queue({ tools: [{ name: 'bash', args: { command } }] })
+  // Holds the reply that follows the call, long enough to look at the time between the two.
+  box.model.queue({ text: '跑完了。', delayMs: 5000 })
+  await say('跑一下。')
+  const header = page.getByTestId('group-header')
+  const title = header.getByText(/^echo done/)
+  const oneLine = async () => expect((await header.boundingBox())!.height).toBeLessThan(34)
+
+  // While the question is open nothing shimmers, and the long title gives way to what stands after it.
+  await expect(header).toContainText('Waiting for your answer')
+  await expect(header.locator('.shimmer')).toHaveCount(0)
+  await expect(header).toContainText(/\d+s/)
+  expect(await title.evaluate((span) => span.scrollWidth > span.clientWidth)).toBe(true)
+  await oneLine()
+  await page.getByRole('button', { name: 'Allow once' }).click()
+
+  // pi has sent the result back and has no reply yet.
+  await expect.poll(() => box.model.requests.length).toBe(2)
+  await expect(title).toHaveClass(/shimmer/)
+  await expect(header.getByTestId('roses')).toBeVisible()
+  await expect(header).toContainText(/\d+s/)
+  await expect(page.getByRole('status')).not.toContainText(/\d+s/)
+  await oneLine()
+  await shot('20-between')
+
+  await expect(conversation().getByText('跑完了。')).toBeVisible()
+  await expect(header).toHaveText('Ran a command')
+  await expect(header.getByTestId('roses')).toHaveCount(0)
 })
 
 test('lists saved sessions after a restart and reopens one with its history', async () => {
