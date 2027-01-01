@@ -119,6 +119,21 @@ Pincers 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每�
 - 终端：每个项目文件夹一个，Windows 上用 PowerShell 7，没装就用系统自带的。收起面板不结束 shell。
 - 改动面板：列出和上次提交的差异（含未跟踪文件），工具调用结束、终端输出停下、窗口重新拿到焦点时自动刷新。
 
+## 自动起标题
+
+新会话按第一条消息自动起名。不写 pi 扩展，另起一个一次性的 pi，向当前模型问一次。
+
+- 只管本次新建、还没名字的会话；打开或恢复的旧会话不动。
+- 第一条真正交给模型的消息触发（`prompt` 返回 `handled` 的命令不算）。素材是输入原文的前 2000 字；只发图片不起。
+- 不阻塞对话。写名字前确认进程里还是原来那个会话、且仍没有名字，然后发 `set_session_name`。
+- 失败、超时（30 秒）、会话已删或进程已关：丢弃，界面不提示，`pincers.log` 记一行。起名中不算会话在忙；退出应用时结束没跑完的起名进程。
+- 起名进程：`node`、`cli.js`、环境变量同会话进程，工作目录是 Pincers 的数据目录，参数 `-p --no-session --no-extensions --no-tools --no-context-files --no-skills --no-prompt-templates --no-approve --thinking off --provider … --model … --system-prompt <起名指令> --append-system-prompt ""`。消息包在 `<first_message>` 标签里走 stdin。
+  - `--no-tools` 不能省：没有它，子进程能跑命令、改文件。
+  - `--append-system-prompt ""` 不能省：没有它，用户的 `APPEND_SYSTEM.md` 会混进请求。
+- 结果：去掉 `<think>…</think>`，取第一个非空行，去引号和 Markdown 符号；退出码非 0、结果为空或超过 80 字符就丢弃。
+- 扩展注册的模型服务在起名进程里看不到，进程报错退出，静默放弃。
+- 起名逻辑在 `src/main/naming.ts`（不依赖 Electron）。集成测试断言起名请求不带工具、不带用户的指令文件，升级内置 pi 时靠它兜底。
+
 ## 任务提醒
 
 只在用户没看着那个会话时弹（窗口不在前台或最小化，或屏幕上是别的会话；弹出那一刻判断）。窗口不在前台时任务栏图标同时闪，窗口拿到焦点后停。
@@ -132,7 +147,7 @@ Pincers 启动 `pi --mode rpc` 子进程，经 stdin/stdout 收发 JSONL。每�
 | 运行中 pi 意外退出（不满 60 秒也提醒） | `Stopped with an error after …` |
 
 - 用户自己按 Stop 的不提醒。60 秒和 10 秒先写死。
-- 标题是会话名（只用真正起过的名字），否则文件夹名，家目录写 `~`。正文只有结果和用时，不带消息、命令、文件内容。
+- 标题是会话名（只用真正起过的名字，包括自动起的），否则文件夹名，家目录写 `~`。正文只有结果和用时，不带消息、命令、文件内容。
 - 点通知：恢复窗口，切到那个会话。Pincers 关掉以后点通知中心里的旧通知，启动后按会话文件打开它。
 - 不为任何扩展做特殊处理（不设环境变量）；自己会弹通知的扩展由扩展那边让位。
 - Windows 上为了让点击生效，Electron 会给开始菜单里 Pincers 的快捷方式写上通知用的 ID，并写注册表 `HKCU\Software\Classes\CLSID\{A220A55E-74FD-4ADF-9515-2AF6D7199A10}`（卸载不删，无害）。从源码跑的开发版用另一个应用 ID（`….dev`），不抢安装版的通知。
@@ -150,7 +165,7 @@ Electron + React + TypeScript + Vite + Tailwind CSS。构建用 electron-vite，
 
 ## 测试
 
-- 单元测试：JSONL 分帧、事件翻译、界面状态、信任判断、提醒规则。
+- 单元测试：JSONL 分帧、事件翻译、界面状态、信任判断、提醒规则、标题清理。
 - 集成测试：内置 pi 加 Pincers 自己的模拟模型（`test/mock-model.ts`），不需要任何密钥。
 - 端到端：Playwright 驱动 Electron。
 - Windows CI（GitHub Actions）：以上全部，加上打安装包、从带中文的路径启动打包后的程序。CI 把界面截图（只有模拟数据）推到 `ci-shots` 分支，每次覆盖。

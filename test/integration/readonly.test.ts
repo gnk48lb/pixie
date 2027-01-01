@@ -6,8 +6,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { readSaid } from '../../src/main/export.ts'
+import { Namer } from '../../src/main/naming.ts'
 import { listSavedSessions } from '../../src/main/sessions.ts'
-import { changes, createSandbox, repo, type Sandbox, snapshot } from './sandbox.ts'
+import { changes, createSandbox, piCli, repo, type Sandbox, snapshot } from './sandbox.ts'
 
 let box: Sandbox
 beforeEach(async () => {
@@ -29,6 +30,12 @@ async function useEverything(): Promise<void> {
   const asked = await run.until((view) => view.dialogs.length === 1)
   run.session.answerDialog(asked.dialogs[0]!.id, { value: 'Allow once' })
   await run.settled()
+
+  // What naming a new session does: a pi of its own, then the name in the session.
+  const namer = new Namer({ launch: () => ({ node: process.execPath, cli: piCli }), env: () => box.env, cwd: join(box.root, 'data') })
+  box.model.titles.push({ text: 'Echo a warning' })
+  const { id, model } = await run.session.conversation()
+  expect(await run.session.nameConversation(id, await namer.title('Do it', model!))).toBe(true)
 
   await run.session.commands()
   await run.session.send('/plan-demo', [], 'steer')

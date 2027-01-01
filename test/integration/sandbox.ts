@@ -60,6 +60,9 @@ export async function createSandbox(): Promise<Sandbox> {
     }),
   )
   writeFileSync(join(agent, 'settings.json'), SETTINGS)
+  // The user's own instructions, marked, so that a request can be checked for them.
+  writeFileSync(join(agent, 'AGENTS.md'), 'MARK-AGENTS-FILE: the person’s standing instructions.\n')
+  writeFileSync(join(agent, 'APPEND_SYSTEM.md'), 'MARK-APPEND-SYSTEM: added to every system prompt.\n')
   copyFileSync(join(repo, 'test', 'fixtures', 'extension.ts'), join(agent, 'extensions', 'fixture.ts'))
 
   const env = cleanEnv({ HOME: home, USERPROFILE: home, PI_CODING_AGENT_DIR: agent })
