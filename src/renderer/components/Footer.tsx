@@ -4,6 +4,7 @@ import { parseChecklist } from '../../shared/checklist.ts'
 import type { View } from '../../shared/view.ts'
 import type { Images } from '../images.ts'
 import { reportError, useKept, useSession } from '../store.ts'
+import { useColumn } from '../useColumn.ts'
 import { Composer } from './Composer.tsx'
 import { StatusRow } from './StatusRow.tsx'
 
@@ -44,6 +45,7 @@ function Queue({ view, onClear }: { view: View; onClear: () => void }) {
 
 export function Footer({ view, images }: { view: View; images: Images }) {
   const session = useSession()
+  const column = useColumn()
   const [text, setText] = useKept(`${session}:text`, '')
 
   // An extension can put text into the box, for example to hand over to a new session.
@@ -67,7 +69,7 @@ export function Footer({ view, images }: { view: View; images: Images }) {
 
   return (
     <footer className="shrink-0 px-[14px]">
-      <div className="mx-auto max-w-[768px]">
+      <div className="mx-auto" style={column}>
         <Widgets view={view} placement="above" />
         <Queue view={view} onClear={clearQueue} />
         {view.info && !view.info.model && (

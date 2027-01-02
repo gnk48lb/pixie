@@ -3,6 +3,7 @@
  * records lives in src/main/pi, so the backend can be replaced without touching the UI.
  */
 
+import type { Look } from './settings.ts'
 import type { DiffLine } from './tools.ts'
 
 export interface ImageAttachment {
@@ -43,15 +44,23 @@ export interface SavedSession {
   modified: number
 }
 
-/** Pincers' own settings, as far as the window shows them. */
-export interface Settings {
-  /** Where Export writes sessions. */
-  exportDir: string
-  /** Whether that is the default, Pincers-exports in Downloads. */
-  exportDirIsDefault: boolean
+export interface ModelRef {
+  provider: string
+  id: string
 }
 
-export type ExportResult = { ok: true; path: string } | { ok: false; error: string }
+/** Pincers' own settings, as far as the window shows them. */
+export interface Settings extends Look {
+  /** Where Export writes sessions. Null until the person has chosen a folder. */
+  exportDir: string | null
+  /** The model that names new sessions. Null goes by the session's own. */
+  titleModel: ModelRef | null
+}
+
+export type SettingsChange = Partial<Look> & { titleModel?: ModelRef | null }
+
+/** A null error: the person gave up when asked where the export should go. */
+export type ExportResult = { ok: true; path: string } | { ok: false; error: string | null }
 
 /** A file that differs from the last commit. */
 export interface ChangedFile {
@@ -168,6 +177,7 @@ export interface StartupInfo {
   saved: SavedSession[]
   /** A reminder clicked while the window was starting. */
   show: ShowRequest | null
+  settings: Settings
 }
 
 /** A reminder that was clicked: the session it was about, by id while it is open, else by its file. */
@@ -236,10 +246,14 @@ export interface PincersApi {
   /** What changed in the session's folder since the last commit, read with git. */
   changes(session: string): Promise<Changes>
   openExternal(url: string): Promise<void>
-  settings(): Promise<Settings>
-  /** Has the person pick the export folder in the system's dialog. Returns the settings as they then are. */
-  chooseExportDir(): Promise<Settings>
-  resetExportDir(): Promise<Settings>
+  /** Takes what of the change is one of the choices. The settings as they then are come through onSettings. */
+  changeSettings(change: SettingsChange): Promise<void>
+  /** Has the person pick the export folder in the system's dialog. */
+  chooseExportDir(): Promise<void>
+  /** Opens the export folder in the system's file manager. */
+  openExportDir(): Promise<void>
+  /** The models that can be picked to name sessions. */
+  titleModels(): Promise<ModelOption[]>
   /** Writes what was said in a session from the last list into the export folder, as Markdown. */
   exportSession(file: string): Promise<ExportResult>
   /** Shows a file exported since Pincers started, in its folder. */
@@ -247,4 +261,5 @@ export interface PincersApi {
   onEvents(listener: (batches: SessionBatch[]) => void): () => void
   /** A reminder was clicked. */
   onShow(listener: (request: ShowRequest) => void): () => void
+  onSettings(listener: (settings: Settings) => void): () => void
 }

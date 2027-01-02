@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { readSaid } from '../../src/main/export.ts'
+import { listModels } from '../../src/main/models.ts'
 import { Namer } from '../../src/main/naming.ts'
 import { listSavedSessions } from '../../src/main/sessions.ts'
 import { changes, createSandbox, piCli, repo, type Sandbox, snapshot } from './sandbox.ts'
@@ -36,6 +37,9 @@ async function useEverything(): Promise<void> {
   box.model.titles.push({ text: 'Echo a warning' })
   const { id, model } = await run.session.conversation()
   expect(await run.session.nameConversation(id, await namer.title('Do it', model!))).toBe(true)
+
+  // What the settings page asks, to offer a model for naming.
+  await listModels({ launch: { node: process.execPath, cli: piCli }, env: box.env, cwd: join(box.root, 'data') })
 
   await run.session.commands()
   await run.session.send('/plan-demo', [], 'steer')

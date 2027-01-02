@@ -4,6 +4,7 @@ import { buildTurns, liveGroups, type ReplySegment } from '../../shared/segments
 import { folderName } from '../../shared/format.ts'
 import type { View } from '../../shared/view.ts'
 import { reportError, useSession } from '../store.ts'
+import { useColumn } from '../useColumn.ts'
 import { DialogCard } from './DialogCard.tsx'
 import { ArrowDownIcon } from './icons.tsx'
 import { Indicator } from './Indicator.tsx'
@@ -78,6 +79,7 @@ export function Conversation({ view }: { view: View }) {
   const turns = useMemo(() => buildTurns(view.items), [view.items])
   const sent = view.items.filter((item) => item.kind === 'user').length
   const { scroller, content, atBottom, onScroll, toBottom } = useStickToBottom(sent)
+  const column = useColumn(10)
 
   const checklists = Object.entries(view.widgets).flatMap(([key, widget]) => {
     const items = parseChecklist(widget.lines)
@@ -144,7 +146,8 @@ export function Conversation({ view }: { view: View }) {
   return (
     <main className="relative min-h-0 flex-1">
       <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto [scrollbar-gutter:stable_both-edges]">
-        <div ref={content} className="mx-auto flex max-w-[778px] flex-col px-[5px] pt-[14px] pb-4">
+        {/* The 10 px are the padding, so that what is read is as wide as the message box. */}
+        <div ref={content} className="mx-auto flex flex-col px-[5px] pt-[14px] pb-4" style={column}>
           {empty && view.projectDir && (
             <p className="pt-[18vh] text-center text-faint">What should pi do in {folderName(view.projectDir)}?</p>
           )}

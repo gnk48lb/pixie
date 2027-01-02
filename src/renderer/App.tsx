@@ -21,6 +21,7 @@ import {
   reportError,
   SessionContext,
   showCached,
+  showPrefs,
   showSession,
   useWorkspace,
 } from './store.ts'
@@ -131,6 +132,7 @@ export function App() {
   useEffect(() => {
     window.pincers.startup().then((info) => {
       setStartup(info)
+      showPrefs(info.settings)
       showCached(info.saved)
       refreshSaved()
       if (info.show) showSession(info.show)

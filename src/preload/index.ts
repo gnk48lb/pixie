@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { PincersApi, SessionBatch, ShowRequest, TerminalEvent } from '../shared/protocol.ts'
+import type { PincersApi, SessionBatch, Settings, ShowRequest, TerminalEvent } from '../shared/protocol.ts'
 
-const call = (name: Exclude<keyof PincersApi, 'onEvents' | 'onTerminal' | 'onShow'>) => (...args: unknown[]) =>
+const call = (name: Exclude<keyof PincersApi, 'onEvents' | 'onTerminal' | 'onShow' | 'onSettings'>) => (...args: unknown[]) =>
   ipcRenderer.invoke(`pincers:${name}`, ...args) as Promise<never>
 
 const listen =
@@ -36,14 +36,16 @@ const api: PincersApi = {
   resizeTerminal: call('resizeTerminal'),
   changes: call('changes'),
   openExternal: call('openExternal'),
-  settings: call('settings'),
+  changeSettings: call('changeSettings'),
   chooseExportDir: call('chooseExportDir'),
-  resetExportDir: call('resetExportDir'),
+  openExportDir: call('openExportDir'),
+  titleModels: call('titleModels'),
   exportSession: call('exportSession'),
   showExport: call('showExport'),
   onEvents: listen<SessionBatch[]>('pincers:events'),
   onTerminal: listen<TerminalEvent>('pincers:terminal'),
   onShow: listen<ShowRequest>('pincers:show'),
+  onSettings: listen<Settings>('pincers:settings'),
 }
 
 contextBridge.exposeInMainWorld('pincers', api)

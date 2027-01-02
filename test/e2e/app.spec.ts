@@ -5,7 +5,7 @@
  * Set PINCERS_E2E_APP to the path of a packaged Pincers executable to run the same tests against it.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron, type ElectronApplication, expect, type Page, test } from '@playwright/test'
@@ -85,6 +85,15 @@ const conversation = () => page.getByRole('main')
 const sessions = () => page.getByRole('navigation', { name: 'Sessions' })
 const newSessionButton = () => sessions().getByRole('button', { name: 'New session' }).first()
 const shot = (name: string) => page.screenshot({ path: join(shots, `${name}.png`) })
+/** Playwright's own screenshots are cut off when the window is zoomed; Electron's are not. */
+async function shotZoomed(name: string): Promise<void> {
+  // Until the page has drawn at its new zoom, the last frame is the old one.
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))))
+  const data = await app.evaluate(async ({ BrowserWindow }) =>
+    (await BrowserWindow.getAllWindows()[0]!.webContents.capturePage()).toPNG().toString('base64'),
+  )
+  writeFileSync(join(shots, `${name}.png`), Buffer.from(data, 'base64'))
+}
 
 async function openProject(): Promise<void> {
   await page.getByRole('button', { name: 'Open a project folder' }).click()
@@ -500,30 +509,39 @@ test('folds folders away, and starts a session in one from its row', async () =>
   await expect(rows(money)).toHaveCount(1)
 })
 
-test('exports a session to the folder set in the settings', async () => {
-  // Downloads is where exports go by default; the test must not write into the machine's own.
-  const downloads = join(box.root, 'Downloads')
+test('asks where exports go the first time, and again when that folder is gone', async () => {
   const chosen = join(box.root, '导出 exports')
-  mkdirSync(downloads)
+  const other = join(box.root, '另一个 exports')
   mkdirSync(chosen)
-  const redirect = async () => {
-    await app.evaluate(({ app, shell }, dir) => {
-      app.setPath('downloads', dir)
+  mkdirSync(other)
+  const redirect = () =>
+    app.evaluate(({ shell }) => {
       const shown: string[] = []
-      Object.assign(globalThis, { shown })
+      const folders: string[] = []
+      Object.assign(globalThis, { shown, folders })
       shell.showItemInFolder = (path) => void shown.push(path)
-    }, downloads)
-  }
-  const pick = (dir: string) =>
+      shell.openPath = async (path) => (folders.push(path), '')
+    })
+  // Answers the folder dialog with this, or with Cancel, and keeps the titles it was asked with.
+  const pick = (dir: string | null) =>
     app.evaluate(({ dialog }, dir) => {
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
+      const titles: string[] = []
+      Object.assign(globalThis, { titles })
+      dialog.showOpenDialog = async (...args: unknown[]) => {
+        titles.push((args.at(-1) as { title: string }).title)
+        return { canceled: dir === null, filePaths: dir === null ? [] : [dir] }
+      }
     }, dir)
+  const kept = (name: 'titles' | 'shown' | 'folders') =>
+    app.evaluate((_, name) => (globalThis as unknown as Record<string, string[]>)[name], name)
   const exportRow = async () => {
     await sessions().getByRole('button', { name: 'Session options' }).click()
     await page.getByRole('menuitem', { name: 'Export' }).click()
   }
   const notice = () => page.getByRole('status').filter({ hasText: 'Exported to' }).last()
+  const dismiss = () => page.getByRole('button', { name: 'Dismiss notice' }).click()
   const settings = () => page.getByRole('region', { name: 'Settings' })
+  const openButton = () => settings().getByRole('button', { name: 'Open', exact: true })
 
   await redirect()
   await openProject()
@@ -535,53 +553,149 @@ test('exports a session to the folder set in the settings', async () => {
   await expect(conversation().getByText('测试里只读了导出代码。')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
 
+  // There is no folder to begin with.
+  await page.keyboard.press('Control+,')
+  await expect(settings().getByText('Not set')).toBeVisible()
+  await expect(openButton()).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // Giving up exports nothing and says nothing.
+  await pick(null)
   await sessions().getByRole('button', { name: 'Session options' }).click()
   await expect(page.getByRole('menuitem')).toHaveText(['Export', 'Delete'])
   await shot('15-row-menu')
   await page.getByRole('menuitem', { name: 'Export' }).click()
+  await expect.poll(() => kept('titles')).toEqual(['Choose where exports go'])
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(notice()).toHaveCount(0)
+
+  await pick(chosen)
+  await exportRow()
   const today = new Date()
   const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
-  const exported = join(downloads, 'Pincers-exports', `${date}-只读测试B.md`)
+  const exported = join(chosen, `${date}-只读测试B.md`)
   await expect(notice()).toContainText(exported)
   expect(readFileSync(exported, 'utf8')).toBe('# 只读测试B\n\n## User\n\n只读测试B\n\n## Assistant\n\n测试里只读了导出代码。\n')
   await shot('16-exported')
   await notice().getByRole('button', { name: 'Open folder' }).click()
-  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { shown: string[] }).shown)).toEqual([exported])
-  await notice().getByRole('button', { name: 'Dismiss notice' }).click()
+  await expect.poll(() => kept('shown')).toEqual([exported])
+  await dismiss()
+
+  // The next one goes there without asking.
+  await pick(null)
+  await exportRow()
+  await expect(notice()).toContainText(join(chosen, `${date}-只读测试B (2).md`))
+  expect(await kept('titles')).toEqual([])
+  await dismiss()
 
   await page.keyboard.press('Control+,')
-  await expect(settings().getByText(join(downloads, 'Pincers-exports'))).toBeVisible()
-  await expect(settings().getByRole('button', { name: 'Use default' })).toHaveCount(0)
-  await pick(chosen)
-  await settings().getByRole('button', { name: 'Change…' }).click()
   await expect(settings().getByText(chosen)).toBeVisible()
+  await openButton().click()
+  await expect.poll(() => kept('folders')).toEqual([chosen])
   await shot('17-settings')
   // Nothing is written into pi's own folder, so it cannot be chosen.
   await pick(join(box.agent, 'prompts'))
-  await settings().getByRole('button', { name: 'Change…' }).click()
+  await settings().getByRole('button', { name: 'Choose folder' }).click()
   await expect(page.getByRole('alert')).toContainText('Pincers does not write into pi’s own folder.')
   await expect(settings().getByText(chosen)).toBeVisible()
-  await page.getByRole('button', { name: 'Dismiss notice' }).click()
+  await dismiss()
 
+  // A folder that is gone is not made again: Open says so, and Export asks.
+  rmSync(chosen, { recursive: true })
+  await openButton().click()
+  await expect(page.getByRole('alert')).toContainText('Folder not found')
+  await dismiss()
   await page.keyboard.press('Escape')
   await expect(settings()).toHaveCount(0)
   await expect(message()).toBeFocused()
+  await pick(other)
   await exportRow()
-  await expect(notice()).toContainText(join(chosen, `${date}-只读测试B.md`))
-  expect(readdirSync(chosen)).toEqual([`${date}-只读测试B.md`])
+  await expect(notice()).toContainText(join(other, `${date}-只读测试B.md`))
+  expect(await kept('titles')).toEqual(['Choose where exports go'])
+  expect(existsSync(chosen)).toBe(false)
 
   // The choice stays, and the gear opens the same page.
   await app.close()
   await launch()
   await redirect()
   await sessions().getByRole('button', { name: 'Settings' }).click()
-  await expect(settings().getByText(chosen)).toBeVisible()
-  await settings().getByRole('button', { name: 'Use default' }).click()
-  await expect(settings().getByText(join(downloads, 'Pincers-exports'))).toBeVisible()
+  await expect(settings().getByText(other)).toBeVisible()
   // Going to a session leaves the page.
   await sessions().getByRole('button', { name: /只读测试B/ }).first().click()
   await expect(settings()).toHaveCount(0)
   await expect(conversation().getByText('测试里只读了导出代码。')).toBeVisible({ timeout: 40_000 })
+})
+
+test('draws the window, the text and the column as set, and names sessions with the chosen model', async () => {
+  const zoom = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor())
+  const columnWidth = async () => (await page.locator('footer > div').boundingBox())!.width
+  const boxHeight = async () => (await message().boundingBox())!.height
+  const settings = () => page.getByRole('region', { name: 'Settings' })
+  const setting = (name: string) => settings().getByRole('combobox', { name })
+  // From the main process: keys that Playwright types reach the page without passing Electron's handler.
+  const ctrl = (key: string) =>
+    app.evaluate(({ BrowserWindow }, keyCode) => {
+      BrowserWindow.getAllWindows()[0]!.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers: ['control'] })
+    }, key)
+  await openProject()
+  const height = await boxHeight()
+
+  await page.keyboard.press('Control+,')
+  await setting('Title model').selectOption({ label: 'Mock Mini' })
+  await setting('Conversation width').selectOption('narrow')
+  await setting('Text size').selectOption('18')
+  await shot('21-appearance')
+  await page.keyboard.press('Escape')
+  // The column is as wide as chosen whatever the text size, and what is in it is larger.
+  await expect.poll(columnWidth).toBeCloseTo(640, 0)
+  expect((await boxHeight()) / height).toBeCloseTo(1.2, 1)
+  // The box still grows to hold what is typed into it.
+  await message().fill('一\n二\n三\n四')
+  expect(await message().evaluate((box) => box.scrollHeight <= box.clientHeight + 1)).toBe(true)
+  await message().fill('')
+
+  box.model.titles.push({ text: '换行符的问题' })
+  box.model.queue({ text: '好的。' })
+  await say('看看导出的换行。')
+  await expect(conversation().getByText('好的。')).toBeVisible()
+  await expect.poll(() => box.model.titleRequests.map((request) => request.model)).toEqual(['mock-mini'])
+  expect(box.model.models).toEqual(['mock-model'])
+
+  // The keys step the same scale the page shows.
+  await ctrl('=')
+  await expect.poll(zoom).toBeCloseTo(1.1)
+  await page.keyboard.press('Control+,')
+  await expect(setting('Interface scale')).toHaveValue('1.1')
+  await setting('Interface scale').selectOption('1.5')
+  await expect.poll(zoom).toBeCloseTo(1.5)
+  // 960 of the window's pixels are 640 of the page's.
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(640)
+  // The strip the system draws its buttons in grew with the title bar, which still keeps clear of them.
+  const area = await page.evaluate(() => {
+    const overlay = (navigator as unknown as { windowControlsOverlay: { getTitlebarAreaRect(): DOMRect } }).windowControlsOverlay
+    return overlay.getTitlebarAreaRect().toJSON() as DOMRect
+  })
+  expect(area.height).toBeCloseTo(36, 0)
+  await page.keyboard.press('Escape')
+  // Nothing is pushed out of the window: the message box is still whole inside it.
+  await expect(message()).toBeInViewport({ ratio: 1 })
+  const button = (await page.locator('header button').last().boundingBox())!
+  expect(button.x + button.width).toBeLessThanOrEqual(area.width)
+  await shotZoomed('22-large')
+  await ctrl('0')
+  await expect.poll(zoom).toBeCloseTo(1)
+  await ctrl('-')
+  await expect.poll(zoom).toBeCloseTo(0.9)
+
+  // All of it is there at the next start.
+  await app.close()
+  await launch()
+  await expect.poll(zoom).toBeCloseTo(0.9)
+  await sessions().getByRole('button', { name: 'Settings' }).click()
+  await expect(setting('Interface scale')).toHaveValue('0.9')
+  await expect(setting('Text size')).toHaveValue('18')
+  await expect(setting('Conversation width')).toHaveValue('narrow')
+  await expect(setting('Title model').locator('option:checked')).toHaveText('Mock Mini')
 })
 
 test('asks before trusting a folder that brings its own pi files', async () => {

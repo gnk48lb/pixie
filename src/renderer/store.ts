@@ -1,6 +1,6 @@
 /** The views of the open sessions, fed by backend events, and which one is on screen. */
 import { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react'
-import type { OpenResult, SavedSession, SessionBatch, ShowRequest } from '../shared/protocol.ts'
+import type { OpenResult, SavedSession, SessionBatch, Settings, ShowRequest } from '../shared/protocol.ts'
 import { dirKey } from '../shared/sidebar.ts'
 import { initialView, reduce, type View, type ViewEvent } from '../shared/view.ts'
 
@@ -15,9 +15,11 @@ export interface Workspace {
   opening: boolean
   /** The settings page is over the conversation. */
   settings: boolean
+  /** What is set on that page; null until the start has said. */
+  prefs: Settings | null
 }
 
-let state: Workspace = { views: new Map(), active: null, saved: [], shell: initialView, opening: false, settings: false }
+let state: Workspace = { views: new Map(), active: null, saved: [], shell: initialView, opening: false, settings: false, prefs: null }
 const listeners = new Set<() => void>()
 
 function update(change: Partial<Workspace>): void {
@@ -56,6 +58,12 @@ function receive(batches: SessionBatch[]): void {
 
 window.pincers.onEvents(receive)
 
+export function showPrefs(prefs: Settings): void {
+  update({ prefs })
+}
+
+window.pincers.onSettings(showPrefs)
+
 /** Changes one view from the UI side, such as dismissing a notice; no session means the shell's. */
 export function dispatch(session: string | null, events: ViewEvent[]): void {
   const target = session ? state.views.get(session) : state.shell
@@ -87,8 +95,9 @@ export function closeSettings(): void {
 export async function exportSession(file: string): Promise<void> {
   try {
     const result = await window.pincers.exportSession(file)
-    if (!result.ok) reportError(result.error)
-    else dispatch(null, [{ type: 'notice', level: 'info', text: `Exported to\n${result.path}`, file: result.path }])
+    if (!result.ok) {
+      if (result.error) reportError(result.error)
+    } else dispatch(null, [{ type: 'notice', level: 'info', text: `Exported to\n${result.path}`, file: result.path }])
   } catch (error) {
     reportError(error)
   }
