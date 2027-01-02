@@ -8,6 +8,7 @@ import type {
   DialogAnswer,
   ExportResult,
   ImageAttachment,
+  ModelOption,
   OpenResult,
   PincersApi,
   SavedSession,
@@ -15,20 +16,24 @@ import type {
   SessionBatch,
   SessionEvent,
   Settings,
+  SettingsChange,
   ShowRequest,
   StartupInfo,
   TerminalEvent,
 } from '../shared/protocol.ts'
+import { stepScale, withLook } from '../shared/settings.ts'
 import { exportName, markdownOf, readSaid, writeNew } from './export.ts'
 import { readChanges } from './git.ts'
 import { SessionHub } from './hub.ts'
 import { checkNode, launch, piVersion, sessionHelper, shimDir } from './launch.ts'
 import { logLine } from './log.ts'
+import { listModels } from './models.ts'
 import { Namer } from './naming.ts'
 import { Notifier } from './notifier.ts'
 import { piEnv } from './pi/env.ts'
 import { agentDir, isWithin, needsTrustQuestion, pathKey } from './pi/trust.ts'
 import { Reminders } from './reminders.ts'
+import { applyScale } from './scale.ts'
 import { cachedSessions, isSessionFile, listSavedSessions, logListing } from './sessions.ts'
 import type { Store } from './store.ts'
 import { Terminals } from './terminals.ts'
@@ -41,7 +46,7 @@ const IMAGE_TYPE = /^image\/(png|jpeg|gif|webp)$/
 const THINKING_LEVELS = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
 type Handlers = {
-  [Name in Exclude<keyof PincersApi, 'onEvents' | 'onTerminal' | 'onShow'>]: (
+  [Name in Exclude<keyof PincersApi, 'onEvents' | 'onTerminal' | 'onShow' | 'onSettings'>]: (
     ...args: Parameters<PincersApi[Name]>
   ) => ReturnType<PincersApi[Name]>
 }
@@ -52,13 +57,21 @@ function size(value: number): number {
   return value
 }
 
+function isFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 export class Controller {
   private namer = new Namer({ launch, env: piEnv, cwd: app.getPath('userData') })
   private hub = new SessionHub({
     launch,
     env: piEnv,
     emit: (session, events) => this.emit(session, events),
-    title: (message, model) => this.namer.title(message, model),
+    title: (message, model) => this.namer.title(message, this.store.titleModel ?? model),
     log: (line) => logLine(join(app.getPath('userData'), 'pincers.log'), line),
   })
   private terminals = new Terminals({
@@ -76,6 +89,8 @@ export class Controller {
   private sessionRoot = ''
   /** Files deleted here, which a listing that was already running might still report. */
   private deleted = new Set<string>()
+  /** The models last listed for naming. Only one of these can be chosen. */
+  private titleChoices: ModelOption[] = []
   /** Files exported since the start: the ones the window may have shown in their folder. */
   private exported = new Set<string>()
   /** Saved sessions on their way to being opened, by file. */
@@ -143,11 +158,15 @@ export class Controller {
       resizeTerminal: async (id, cols, rows) => this.terminals.resize(id, size(cols), size(rows)),
       changes: async (session) => readChanges(this.hub.dirOf(session), piEnv()),
       openExternal: (url) => this.openExternal(url),
-      settings: async () => this.settings(),
-      chooseExportDir: () => this.chooseExportDir(),
-      resetExportDir: async () => {
-        this.store.exportDir = undefined
-        return this.settings()
+      changeSettings: async (change) => this.changeSettings(change),
+      chooseExportDir: async () => {
+        await this.askExportDir('Choose the export folder')
+      },
+      openExportDir: () => this.openExportDir(),
+      titleModels: async () => {
+        await checkNode(launch().node)
+        this.titleChoices = await listModels({ launch: launch(), env: piEnv(), cwd: app.getPath('userData') })
+        return this.titleChoices
       },
       exportSession: (file) => this.exportSession(file),
       showExport: async (path) => {
@@ -216,7 +235,7 @@ export class Controller {
     // Reading the sessions can take long after a restart of the computer; the last list is shown meanwhile.
     const cached = cachedSessions(this.sessionCache())
     this.remember(cached)
-    const info = { recents, piVersion: piVersion(), saved: cached.sessions, show: this.pendingShow }
+    const info = { recents, piVersion: piVersion(), saved: cached.sessions, show: this.pendingShow, settings: this.settings() }
     this.pendingShow = null
     this.started = true
     return info
@@ -276,32 +295,69 @@ export class Controller {
   }
 
   private settings(): Settings {
-    const chosen = this.store.exportDir
-    return { exportDir: chosen ?? join(app.getPath('downloads'), 'Pincers-exports'), exportDirIsDefault: !chosen }
+    return { ...this.store.look, exportDir: this.store.exportDir ?? null, titleModel: this.store.titleModel ?? null }
   }
 
-  private async chooseExportDir(): Promise<Settings> {
+  private sendSettings(): void {
+    if (!this.window.isDestroyed()) this.window.webContents.send('pincers:settings', this.settings())
+  }
+
+  private changeSettings(change: SettingsChange): void {
+    const { titleModel } = change ?? {}
+    if (titleModel !== undefined) {
+      const known = this.titleChoices.find((each) => each.provider === titleModel?.provider && each.id === titleModel.id)
+      if (titleModel && !known) throw new Error('Unknown model')
+      this.store.titleModel = known && { provider: known.provider, id: known.id }
+    }
+    const look = withLook(this.store.look, change)
+    if (look.scale !== this.store.look.scale) applyScale(this.window, look.scale)
+    this.store.look = look
+    this.sendSettings()
+  }
+
+  /** Ctrl with + or − steps the interface scale; with 0 it goes back to 100 %. */
+  zoom(by: 1 | -1 | 0): void {
+    this.changeSettings({ scale: by === 0 ? 1 : stepScale(this.store.look.scale, by) })
+  }
+
+  /** Has the person pick the folder exports go to. Undefined when they give up. */
+  private async askExportDir(title: string): Promise<string | undefined> {
     const result = await dialog.showOpenDialog(this.window, {
-      title: 'Choose the export folder',
-      defaultPath: this.settings().exportDir,
+      title,
+      defaultPath: this.store.exportDir,
       properties: ['openDirectory', 'createDirectory'],
     })
     const dir = result.filePaths[0]
-    if (!result.canceled && dir) {
-      // Markdown files in pi's prompt or skill folders would change what pi does.
-      if (isWithin(agentDir(piEnv()), dir)) throw new Error('Pincers does not write into pi’s own folder. Choose another one.')
-      this.store.exportDir = dir
-    }
-    return this.settings()
+    if (result.canceled || !dir) return undefined
+    // Markdown files in pi's prompt or skill folders would change what pi does.
+    if (isWithin(agentDir(piEnv()), dir)) throw new Error('Pincers does not write into pi’s own folder. Choose another one.')
+    this.store.exportDir = dir
+    this.sendSettings()
+    return dir
+  }
+
+  private async openExportDir(): Promise<void> {
+    const dir = this.store.exportDir
+    if (!dir) return
+    // Anything but a folder would be run or opened as a file.
+    if (!isFolder(dir)) throw new Error(`Folder not found: ${dir}`)
+    const failed = await shell.openPath(dir)
+    if (failed) throw new Error(failed)
   }
 
   private async exportSession(file: string): Promise<ExportResult> {
     const session = typeof file === 'string' ? this.listed.get(file) : undefined
     if (!session) throw new Error('Unknown session')
     try {
+      let dir = this.store.exportDir
+      // There is no folder to begin with, and one that was chosen may be gone: ask, then go on.
+      if (!dir || !isFolder(dir) || isWithin(agentDir(piEnv()), dir)) {
+        dir = await this.askExportDir('Choose where exports go')
+        if (!dir) return { ok: false, error: null }
+      }
       const said = await readSaid({ node: launch().node, ...sessionHelper('read-session'), env: piEnv(), file: session.file })
       const name = exportName(session.title, session.modified)
-      const path = await writeNew(this.settings().exportDir, name, markdownOf(session.title, said))
+      const path = await writeNew(dir, name, markdownOf(session.title, said))
       this.exported.add(path)
       return { ok: true, path }
     } catch (error) {
@@ -330,7 +386,7 @@ export class Controller {
   }
 
   private async open(dir: string, resume?: string): Promise<OpenResult> {
-    if (!existsSync(dir) || !statSync(dir).isDirectory()) return { ok: false, error: `Folder not found: ${dir}` }
+    if (!isFolder(dir)) return { ok: false, error: `Folder not found: ${dir}` }
     try {
       await checkNode(launch().node)
     } catch (error) {

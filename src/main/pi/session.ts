@@ -13,6 +13,7 @@ import type {
   SessionInfo,
   SlashCommand,
 } from '../../shared/protocol.ts'
+import { modelOptions } from '../models.ts'
 import { branchOf, historyEvents } from './history.ts'
 import { type Launch, PiProcess } from './process.ts'
 import { type PiEvent, translate } from './translate.ts'
@@ -171,11 +172,7 @@ export class PiSession {
       type: 'get_available_models',
     })
     const { levels } = await this.request<{ levels: string[] }>({ type: 'get_available_thinking_levels' })
-    // Only these fields: pi's model records also carry endpoints and headers.
-    return {
-      models: models.map(({ provider, id, name, contextWindow }) => ({ provider, id, name: name ?? id, contextWindow })),
-      levels,
-    }
+    return { models: modelOptions(models), levels }
   }
 
   /** For this session only: pi records it in the session file and leaves its settings alone. */

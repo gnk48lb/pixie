@@ -3,11 +3,11 @@
  * nothing is happening in is put to sleep, and started again on the same session file when needed.
  */
 import { existsSync } from 'node:fs'
-import type { ModelRef } from './naming.ts'
 import type {
   DialogAnswer,
   ImageAttachment,
   ModelOption,
+  ModelRef,
   SendMode,
   SessionEvent,
   SlashCommand,

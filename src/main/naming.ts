@@ -4,6 +4,7 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
+import type { ModelRef } from '../shared/protocol.ts'
 import type { Launch } from './pi/process.ts'
 
 export const NAMING_PROMPT = [
@@ -19,11 +20,6 @@ const MAX_TITLE = 80
 const TIMEOUT_MS = 30_000
 /** Far more than a title takes; a model that will not stop talking is not kept. */
 const MAX_OUTPUT = 100_000
-
-export interface ModelRef {
-  provider: string
-  id: string
-}
 
 export interface NamerOptions {
   launch: () => Launch

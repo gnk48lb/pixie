@@ -3,6 +3,7 @@ import { app, BrowserWindow, Menu, nativeTheme, screen, session } from 'electron
 import { contextItems } from './contextMenu.ts'
 import { Controller } from './controller.ts'
 import { identify } from './notifier.ts'
+import { applyScale, titleBarOverlay } from './scale.ts'
 import { type Bounds, Store } from './store.ts'
 
 const BACKGROUND = '#151515'
@@ -34,13 +35,14 @@ function createWindow(): BrowserWindow {
     title: 'Pincers',
     backgroundColor: BACKGROUND,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: BACKGROUND, symbolColor: '#b4b2ad', height: 36 },
+    titleBarOverlay: titleBarOverlay(store.look.scale),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
       spellcheck: false,
+      zoomFactor: store.look.scale,
     },
   })
   if (saved?.maximized) window.maximize()
@@ -57,20 +59,21 @@ function createWindow(): BrowserWindow {
     if (items.length > 0) Menu.buildFromTemplate(items).popup({ window })
   })
 
+  const controller = new Controller(window, store)
+  controller.register()
+  // Chromium keeps a zoom of its own for each page; the setting is the one that counts.
+  window.webContents.on('did-finish-load', () => applyScale(window, store.look.scale))
+
   // There is no application menu, so the few shortcuts worth keeping live here.
   window.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || !input.control) return
-    const contents = window.webContents
-    if (input.key === '=' || input.key === '+') contents.setZoomLevel(Math.min(contents.getZoomLevel() + 0.5, 4))
-    else if (input.key === '-') contents.setZoomLevel(Math.max(contents.getZoomLevel() - 0.5, -3))
-    else if (input.key === '0') contents.setZoomLevel(0)
-    else if (!app.isPackaged && input.shift && input.key.toLowerCase() === 'i') contents.toggleDevTools()
+    if (input.key === '=' || input.key === '+') controller.zoom(1)
+    else if (input.key === '-') controller.zoom(-1)
+    else if (input.key === '0') controller.zoom(0)
+    else if (!app.isPackaged && input.shift && input.key.toLowerCase() === 'i') window.webContents.toggleDevTools()
     else return
     event.preventDefault()
   })
-
-  const controller = new Controller(window, store)
-  controller.register()
 
   let closeConfirmed = false
   window.on('close', (event) => {
